@@ -94,3 +94,17 @@ function alles(s: Spiel) {
   return s.z.hand === WERKZEUGE.length - 1 && s.z.hoehe === HOEHEN.length - 1 && s.z.wert === WERTE.length - 1
     && s.z.tempo === TEMPI.length - 1 && HELFER.every((h) => s.z.helfer[h.art] === h.maximal);
 }
+
+/** Realistischer Zwischenstand für Tests und Bilder: spielt sich selbst bis zum gewünschten Anteil vor. */
+export function probestand(anteil: number): Spiel {
+  const s = new Spiel();
+  let zeiger = 0;
+  for (let t = 0; s.z.anzahlEntfernt < anteil * POCKEN_GESAMT && !s.fertig; t += 1) {
+    while (zeiger < s.erreichbarBis && s.z.entfernt[zeiger]) zeiger++;
+    if (zeiger >= s.erreichbarBis) zeiger = s.z.entfernt.indexOf(0);
+    s.schritt(1, { aktiv: t % 10 < 6, ziel: s.kannGreifen(zeiger) ? zeiger : -1 });
+    if (t % 4 === 0) for (let a = guenstigsterKauf(s, 0.6); a && s.kaufen(a.id); a = guenstigsterKauf(s, 0.6));
+  }
+  s.ereignisse.length = 0;
+  return s;
+}
