@@ -70,7 +70,9 @@ export function rumpfPunkt(u: number, v: number, seite: number): Punkt {
 
 export function rumpfNormale(u: number, v: number, seite: number): Punkt {
   const e = 0.004;
-  const u0 = Math.max(0.0005, u - e), u1 = Math.min(0.9995, u + e);
+  // An Heck und Bug krümmt sich die Haut auf wenigen Promille von u: Fenster dort mitschrumpfen.
+  const uu = Math.min(1 - 1e-5, Math.max(1e-5, u)), eu = Math.min(e, uu * 0.5, (1 - uu) * 0.5);
+  const u0 = uu - eu, u1 = uu + eu;
   const v0 = Math.max(0.0005, v - e), v1 = Math.min(1, v + e);
   const a = rumpfPunkt(u0, v, seite), b = rumpfPunkt(u1, v, seite);
   const c = rumpfPunkt(u, v0, seite), d = rumpfPunkt(u, v1, seite);

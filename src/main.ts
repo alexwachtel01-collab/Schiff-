@@ -15,6 +15,7 @@ import { Hoehengeraet } from './darstellung/hoehe3d';
 import { Maschinen } from './darstellung/maschinen';
 import { Partikel } from './darstellung/partikel';
 import { Pocken3D } from './darstellung/pocken3d';
+import { Bewuchs } from './darstellung/bewuchs';
 import { Spieler } from './darstellung/spieler';
 import { STUFEN, Welt, type Stufe } from './darstellung/welt';
 import { Eingabe } from './eingabe/eingabe';
@@ -55,7 +56,8 @@ if (url.has('tag')) welt.tageszeit = Number(url.get('tag')) % 1;
 const pocken = new Pocken3D(spiel.feld, spiel.z.entfernt);
 const berta = new Berta();
 for (let i = 0; i < spiel.feld.anzahl; i++) if (spiel.z.entfernt[i]) berta.freilegen(spiel.feld, i);
-berta.gruppe.add(pocken.gruppe);
+const bewuchs = new Bewuchs(spiel.feld, spiel.z.entfernt, pocken.zeit);
+berta.gruppe.add(pocken.gruppe); pocken.gruppe.add(bewuchs.gruppe);
 const dock = new Dock(pocken.fernGeo), maschinen = new Maschinen(pocken.fernGeo);
 const partikel = new Partikel(pocken.fernGeo, stufe === 'niedrig');
 const helfer = new Helfer3D(spiel, partikel), geraet = new Hoehengeraet();
@@ -165,10 +167,10 @@ function ereignisse() {
   for (const e of spiel.ereignisse.splice(0)) {
     if (e.typ === 'ab') {
       const i = e.id;
-      pocken.entfernen(i); berta.freilegen(f, i);
+      pocken.entfernen(i); bewuchs.entfernen(i); berta.freilegen(f, i);
       if (++ab > 40) continue; // im Zeitraffer nicht jede einzeln animieren
       const hand = e.quelle === 'hand', w = spiel.z.hand, d = Math.hypot(f.x[i] - spieler.auge.x, f.y[i] - spieler.auge.y, f.z[i] - spieler.auge.z);
-      if (d < 26) partikel.ab(f.x[i], f.y[i], f.z[i], f.nx[i], f.ny[i], f.nz[i], 0.108 * f.groesse[i], pocken.farbe[i], hand ? [0.2, 0.4, 0.6, 0.5, 1.4, 1.8, 3, 0.8][w] : 0.2, d < 7 ? (hand ? 3 + Math.min(5, w) : 2) : 0);
+      if (d < 26) partikel.ab(f.x[i], f.y[i], f.z[i], f.nx[i], f.ny[i], f.nz[i], pocken.mass[i], pocken.farbe[i], hand ? [0.2, 0.4, 0.6, 0.5, 1.4, 1.8, 3, 0.8][w] : 0.2, d < 7 ? (hand ? 3 + Math.min(5, w) : 2) : 0);
       if (hand) ton.plopp(1, w); else { ton.plopp(Math.max(0, 0.42 - d / 40), 1); helfer.geschafft(e.quelle as 'krabbe', f.x[i], f.y[i], f.z[i]); }
     } else if (e.typ === 'treffer') {
       haende.treffer();
@@ -278,7 +280,8 @@ function bild(jetzt: number) {
   maschinen.schritt(dt, spiel.z.wert, spiel.z.tempo);
   helfer.schritt(dt, phase === 'spiel' ? TEMPO : 1, welt.kamera.position);
   partikel.schritt(dt);
-  pocken.schritt(welt.kamera.position, STUFEN[stufe].naheGrenze);
+  pocken.schritt(welt.kamera.position, STUFEN[stufe].naheGrenze, dt);
+  bewuchs.schritt(dt);
   ton.schritt(dt, Math.hypot(dock.radioOrt.x - spieler.x, dock.radioOrt.z - spieler.z));
 
   if (menue.offen) {

@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { deckHoehe, rumpfNormale, rumpfPunkt, RUMPF } from '../logik/rumpf';
 import type { Pockenfeld } from '../logik/pocken';
+import { bemalung } from './bemalung';
 import { Bauer, F, GLSL_RAUSCH, kasten, knetStandard, KNET, kugel, lampenMaterial, ring, rohr, wurst, zyl } from './knet';
 
 const MB = 1024, MH = 256;
+const BULLAUGEN = [0.3, 0.38, 0.46, 0.54, 0.62];
 
 /** Berta: Rumpf mit freikratzbarem Lack, dazu Deck, Haus, Schornstein und Kleinkram. */
 export class Berta {
@@ -18,8 +20,10 @@ export class Berta {
   dampf = 0.4;
   schraubeAn = 0;
   lackMaterial: THREE.MeshStandardMaterial;
+  private bild: THREE.CanvasTexture;
 
   constructor() {
+    this.bild = bemalung(KNET.fein ? 4096 : 2048);
     this.textur.minFilter = this.textur.magFilter = THREE.LinearFilter;
     this.textur.needsUpdate = true;
     this.lackMaterial = this.lack();
@@ -75,28 +79,42 @@ export class Berta {
     const m = new THREE.MeshStandardMaterial({ roughness: 0.3, metalness: 0, side: THREE.DoubleSide });
     m.envMapIntensity = 1.6;
     m.onBeforeCompile = (s) => {
-      s.uniforms.maske = { value: this.textur };
+      s.uniforms.maske = { value: this.textur }; s.uniforms.bild = { value: this.bild };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vKp; varying vec2 vMu;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nvKp=position; vMu=uv;');
       s.fragmentShader = s.fragmentShader
-        .replace('#include <common>', `#include <common>\nvarying vec3 vKp; varying vec2 vMu; uniform sampler2D maske; float gSauber; float gRau;\n${GLSL_RAUSCH}`)
+        .replace('#include <common>', `#include <common>\nvarying vec3 vKp; varying vec2 vMu; uniform sampler2D maske, bild; float gSauber; float gRau; float gFuge;\n${GLSL_RAUSCH}`)
         .replace('#include <color_fragment>', `
           float gr = kn(vKp*3.1), gf = kn(vKp*11.);
           float vv = fract(vMu.y*2.)/.98; 
           gSauber = smoothstep(.36,.6, texture2D(maske, vMu).r + (gf-.5)*.28);
-          float wl = vKp.y + (gr-.5)*.05;
-          vec3 rot = vec3(.68,.055,.035), weiss = vec3(.93,.85,.71), dunkel = vec3(.035,.09,.15);
-          vec3 lackf = wl < ${RUMPF.wasserlinie.toFixed(2)} ? rot : weiss;
+          float wl = vKp.y + (gr-.5)*.03;
+          vec3 rot = vec3(.74,.06,.04), weiss = vec3(.95,.86,.70), dunkel = vec3(.03,.085,.16);
+          vec3 lackf = wl < ${RUMPF.wasserlinie.toFixed(2)} ? mix(rot*.72, rot, smoothstep(1.,4.4,vKp.y)) : weiss;
           lackf = (wl > ${(RUMPF.wasserlinie).toFixed(2)} && wl < ${(RUMPF.wasserlinie + 0.24).toFixed(2)}) ? dunkel : lackf;
           float band = smoothstep(.862,.866,vv)*(1.-smoothstep(.915,.919,vv));
           lackf = mix(lackf, rot, band);
-          vec3 dreck = mix(vec3(.13,.14,.075), vec3(.25,.2,.11), gr);
-          dreck = mix(dreck, vec3(.09,.12,.09), smoothstep(.55,.8,gf));
-          diffuseColor.rgb = mix(dreck, lackf*(.95+.1*gr), gSauber);
+          vec4 mal = texture2D(bild, vMu);
+          lackf = mix(lackf, mal.rgb, mal.a);
+          // Planken: leicht verschiedene Töne, Fugen und versetzte Stöße
+          float nah = clamp(1.-length(vViewPosition)/34.,0.,1.);
+          float pl = vv*24., reihe = floor(pl), st = vMu.x*2.6 + fract(reihe*.618+.17);
+          float ton = kh(vec3(reihe*1.7+3., floor(st)*2.3+1., floor(vMu.y*2.)+.5));
+          float br = fwidth(pl)*1.2+.035, bs = fwidth(st)*1.2+.004;
+          float fu = min(fract(pl), 1.-fract(pl)), fs = min(fract(st), 1.-fract(st));
+          gFuge = max(1.-smoothstep(0.,br,fu), (1.-smoothstep(0.,bs,fs))*.6)*mix(.35,1.,nah)*min(1.,.05/br+.25);
+          lackf *= (.95+.09*ton)*(1.-gFuge*.3);
+          // Unter den Pocken: Algenteppich mit Moos und rosa Kalkkruste
+          float gg = kn(vKp*1.1+7.);
+          vec3 dreck = mix(vec3(.022,.085,.075), vec3(.10,.17,.045), smoothstep(.3,.75,gr));
+          dreck = mix(dreck, vec3(.30,.10,.12), smoothstep(.62,.8,gg)*.7);
+          dreck = mix(dreck, vec3(.24,.30,.09), smoothstep(.6,.85,gf)*.55);
+          float kante = 1.-abs(gSauber*2.-1.);
+          diffuseColor.rgb = mix(dreck, lackf*(.96+.08*gr), gSauber) * (1.-kante*.35);
           gRau = gr*.7+gf*.3;`)
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(.96, .2+.1*gr, gSauber);')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(.85, .17+.1*gr+gFuge*.6, gSauber);')
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-          { float hh = gRau*mix(.12,.012,gSauber) + gSauber*-.03;
+          { float hh = gRau*mix(.13,.006,gSauber) + gSauber*-.035 - gFuge*gSauber*.006;
             vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx);
             float det=dot(sx,r1); vec3 g=sign(det)*(dFdx(hh)*r1+dFdy(hh)*r2);
             normal=normalize(abs(det)*normal-g); }`)
@@ -104,7 +122,7 @@ export class Berta {
             outgoingLight += diffuseColor.rgb*vec3(1.,.75,.5)*saum*.5; }
           #include <opaque_fragment>`);
     };
-    m.customProgramCacheKey = () => 'lack' + KNET.fein;
+    m.customProgramCacheKey = () => 'lack3' + KNET.fein;
     return m;
   }
 
@@ -197,6 +215,7 @@ export class Berta {
     for (let i = 0; i <= 12; i++) { const p = rumpfPunkt(1, i / 12, 1); vs.push([p.x + 0.02, p.y, 0]); }
     b.dazu(rohr(vs, 0.17, 30, 6), F.dunkelrot);
     this.schriftzug(b);
+    this.schmuck(b);
     // Anker
     for (const s of [1, -1]) {
       const p = rumpfPunkt(0.945, 0.68, s), n = rumpfNormale(0.945, 0.68, s);
@@ -207,6 +226,63 @@ export class Berta {
       b.dazu(ring(0.13, 0.05), F.dunkel, { p: o(0.58), r: [0, w, 0] });
     }
     return b.netz();
+  }
+
+  /** Bullaugen, Messing, Blumenkästen, Bänke, Katze: alles, was man beim Näherkommen entdeckt. */
+  private schmuck(b: Bauer) {
+    const messing = 0xe0a83c, blatt = 0x5f9a4a;
+    for (const s of [1, -1]) {
+      // Bullaugen mit Messingring; das Glas sitzt in fenster()
+      for (const u of BULLAUGEN) {
+        const p = rumpfPunkt(u, 0.775, s), n = rumpfNormale(u, 0.775, s), w = Math.atan2(n.x, n.z), o = (d: number): [number, number, number] => [p.x + n.x * d, p.y + n.y * d, p.z + n.z * d];
+        b.dazu(ring(0.3, 0.075, Math.PI * 2, 20), messing, { p: o(0.02), r: [0, w, 0] });
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; b.dazu(kugel(0.032, 6), 0xf6d58a, { p: [p.x + n.x * 0.09 + Math.cos(a) * 0.3 * Math.cos(w), p.y + Math.sin(a) * 0.3, p.z + n.z * 0.09 - Math.cos(a) * 0.3 * Math.sin(w)] }); }
+      }
+      // Zierleisten und Ecksäulen am Deckshaus
+      b.dazu(kasten(15.3, 0.1, 0.12, 0.04), messing, { p: [-2.6, 10.78, s * 2.82] });
+      b.dazu(kasten(4.8, 0.09, 0.1, 0.04), messing, { p: [1.6, 13.5, s * 2.28] });
+      for (let i = 0; i < 30; i++) b.dazu(kugel(0.17, 8), i % 2 ? F.weiss : F.rot, { p: [-10.1 + i * 0.517, 10.86, s * 3.18], s: [1.3, 0.9, 0.5] });
+      // Blumenkästen unter jedem zweiten Fenster
+      for (const [i, x] of [-6.6, -4.3, 0.7, 2.8].entries()) {
+        b.dazu(kasten(1.35, 0.3, 0.36, 0.1), i % 2 ? F.petrol : F.holz, { p: [x, 9.16, s * 3.0] });
+        for (let k = 0; k < 6; k++) {
+          const xx = x - 0.52 + k * 0.21, h = 9.4 + ((k * 7 + i) % 3) * 0.07;
+          b.dazu(kugel(0.14, 7), k % 2 ? blatt : F.tanne, { p: [xx, h - 0.06, s * 3.02] });
+          b.dazu(kugel(0.085, 7), [F.rosa, F.gelb, F.rot, 0xfff6e6][(k + i) % 4], { p: [xx + 0.04, h + 0.09, s * 3.1] });
+        }
+        for (let k = 0; k < 3; k++) b.dazu(wurst(0.035, 0.22 + k * 0.05, 5), blatt, { p: [x - 0.4 + k * 0.38, 9.0, s * 3.2], r: [0.15 * s, 0, 0.1 * k] });
+      }
+      // Messingreling auf dem Hausdach
+      for (let i = 0; i <= 6; i++) { const x = -10 + i * 1.5; b.dazu(zyl(0.045, 0.045, 0.8, 0.02, 7), messing, { p: [x, 11.6, s * 3.0] }); b.dazu(kugel(0.08, 7), 0xf6d58a, { p: [x, 12.03, s * 3.0] }); }
+      for (const y of [11.65, 11.95]) b.dazu(rohr([[-10, y, s * 3.0], [-5.5, y, s * 3.0], [-1, y, s * 3.0]], 0.035, 12, 6), messing);
+      // Lüfter
+      b.dazu(zyl(0.24, 0.28, 1.1, 0.08), F.gelb, { p: [-2.2, 11.7, s * 1.7] });
+      b.dazu(kugel(0.42, 12), F.gelb, { p: [-2.1, 12.4, s * 1.7], s: [0.85, 1, 1] });
+      b.dazu(kugel(0.33, 12), F.rot, { p: [-1.86, 12.42, s * 1.7], s: [0.6, 1, 1] });
+      // Fender aus Tauwerk über der Bordwand
+      for (const u of [0.24, 0.5, 0.66]) {
+        const p = rumpfPunkt(u, 0.95, s), n = rumpfNormale(u, 0.95, s);
+        b.dazu(rohr([[p.x, p.y + 0.55, p.z], [p.x + n.x * 0.2, p.y + 0.35, p.z + n.z * 0.26], [p.x + n.x * 0.24, p.y - 0.1, p.z + n.z * 0.24]], 0.035, 8, 5), F.creme);
+        b.dazu(wurst(0.2, 0.42, 10), 0xe9e0c8, { p: [p.x + n.x * 0.24, p.y - 0.42, p.z + n.z * 0.24] });
+        for (const d of [-0.2, 0, 0.2]) b.dazu(ring(0.2, 0.035, Math.PI * 2, 12), F.blau, { p: [p.x + n.x * 0.24, p.y - 0.42 + d, p.z + n.z * 0.24], r: [Math.PI / 2, 0, 0] });
+      }
+    }
+    // Deckplanken
+    for (let i = -3; i <= 3; i++) b.dazu(kasten(20, 0.05, 0.05, 0.02), F.dunkelholz, { p: [-1, 8.56, i * 0.95] });
+    // Tür zur Back mit rundem Fenster, davor ein Fußabtreter
+    b.dazu(kasten(0.14, 1.9, 1.05, 0.06), F.petrol, { p: [4.95, 9.65, 0] });
+    b.dazu(ring(0.24, 0.06, Math.PI * 2, 16), messing, { p: [5.03, 10.05, 0], r: [0, Math.PI / 2, 0] });
+    b.dazu(kugel(0.07, 8), messing, { p: [5.08, 9.5, 0.36] });
+    // Glocke unter der Brücke
+    b.dazu(zyl(0.1, 0.24, 0.32, 0.06), messing, { p: [4.35, 13.25, 0] });
+    b.dazu(kugel(0.06, 7), F.dunkel, { p: [4.35, 13.05, 0] });
+    // Katze auf dem Brückendach, schaut zum Bug
+    const k = 0xe58a3c;
+    b.dazu(kugel(0.36, 12), k, { p: [3.1, 14.35, -1.2], s: [1.15, 1, 0.9] });
+    b.dazu(kugel(0.26, 12), k, { p: [3.5, 14.8, -1.2] });
+    b.dazu(kugel(0.14, 9), 0xfff2de, { p: [3.7, 14.72, -1.2] });
+    for (const z of [-0.14, 0.14]) { b.dazu(zyl(0.01, 0.1, 0.18, 0.01, 6), k, { p: [3.48, 15.06, -1.2 + z] }); b.dazu(kugel(0.035, 6), F.dunkel, { p: [3.74, 14.86, -1.2 + z * 0.75] }); }
+    b.dazu(rohr([[2.75, 14.2, -1.2], [2.4, 14.25, -1.0], [2.3, 14.65, -0.9], [2.45, 14.9, -0.9]], 0.075, 12, 6), k);
   }
 
   /** B E R T A als aufgelegte Knetwürste. */
@@ -235,7 +311,8 @@ export class Berta {
               pts.push([p.x + n.x * 0.05, p.y + n.y * 0.05, p.z + n.z * 0.05]);
             }
           }
-          b.dazu(rohr(pts, 0.095, pts.length * 3, 7), F.navy);
+          b.dazu(rohr(pts.map(([x, y, z]) => [x, y - 0.03, z - s * 0.045]), 0.135, pts.length * 3, 7), 0xe0a83c);
+          b.dazu(rohr(pts, 0.1, pts.length * 3, 7), F.navy);
           for (const e of [pts[0], pts[pts.length - 1]]) b.dazu(kugel(0.095, 8), F.navy, { p: e });
         }
         lauf += 0.76;
@@ -244,25 +321,30 @@ export class Berta {
   }
 
   private fenster() {
-    const b = new Bauer(0), r = new Bauer(0);
-    const g = 0x8a6a35, glas = 0xffd98c;
+    const b = new Bauer(0), r = new Bauer(0), glas = 0xffd98c, stoffe = [0xf2b09a, 0xfff1dc, 0x9fd0c0];
+    /** Holzrahmen, Sprossen, warmes Glas und geraffte Vorhänge. `quer` dreht das Fenster zum Bug. */
+    const bauen = (x: number, y: number, z: number, w: number, h: number, s: number, quer: boolean, i: number) => {
+      const o = (dx: number, dy: number, dz: number): [number, number, number] => (quer ? [x + dz, y + dy, z - dx] : [x + dx, y + dy, z + s * dz]);
+      const m = (a: number, c: number, d: number): [number, number, number] => (quer ? [d, c, a] : [a, c, d]);
+      r.dazu(kasten(...m(w + 0.3, h + 0.3, 0.14), 0.07), F.holz, { p: o(0, 0, 0) });
+      b.dazu(kasten(...m(w, h, 0.14), 0.05), glas, { p: o(0, 0, 0.03) });
+      r.dazu(kasten(...m(0.055, h, 0.05), 0.02), F.creme, { p: o(0, 0, 0.12) });
+      r.dazu(kasten(...m(w, 0.055, 0.05), 0.02), F.creme, { p: o(0, h * 0.12, 0.12) });
+      r.dazu(kasten(...m(w + 0.42, 0.1, 0.22), 0.04), F.creme, { p: o(0, -h / 2 - 0.13, 0.06) });
+      for (const e of [-1, 1]) for (let k = 0; k < 3; k++) r.dazu(kugel(0.1, 7), stoffe[i % 3], { p: o(e * (w / 2 - 0.08 - k * 0.09), h * 0.3 + k * 0.05, 0.09), s: m(1, 2.6 - k * 0.7, 0.35) });
+    };
     for (const s of [1, -1]) {
-      for (let i = 0; i < 6; i++) {
-        const x = -6.6 + i * 2.3 + (i > 1 ? 0.4 : 0) - (i > 3 ? 0.2 : 0);
-        if (Math.abs(x + 1.4) < 0.8) continue;
-        r.dazu(kasten(1.3, 1.1, 0.14, 0.07), F.navy, { p: [x, 9.9, s * 2.8] });
-        b.dazu(kasten(1.02, 0.82, 0.14, 0.06), glas, { p: [x, 9.9, s * 2.83] });
+      [-6.6, -4.3, 0.7, 2.8].forEach((x, i) => bauen(x, 9.95, s * 2.8, 1.05, 0.95, s, false, i));
+      [0.2, 1.6, 3.0].forEach((x, i) => bauen(x, 12.65, s * 2.25, 0.88, 0.9, s, false, i + 1));
+      for (const u of BULLAUGEN) {
+        const p = rumpfPunkt(u, 0.775, s), n = rumpfNormale(u, 0.775, s);
+        b.dazu(kugel(0.27, 14), glas, { p: [p.x, p.y, p.z], r: [0, Math.atan2(n.x, n.z), 0], s: [1, 1, 0.14] });
       }
-      for (const x of [0.2, 1.6, 3.0]) {
-        r.dazu(kasten(1.2, 1.15, 0.14, 0.07), F.navy, { p: [x, 12.65, s * 2.25] });
-        b.dazu(kasten(0.95, 0.9, 0.14, 0.06), glas, { p: [x, 12.65, s * 2.28] });
-      }
+      // Lichterkette unter dem Brückendach und am Hausdach
+      for (let i = 0; i < 8; i++) b.dazu(kugel(0.085, 8), [0xffe2a0, 0xffb98a, 0xfff2cf][i % 3], { p: [-0.9 + i * 0.72, 13.5 - Math.sin((i % 2) * 3.14) * 0.1 - (i % 2) * 0.09, s * 2.72] });
     }
-    for (const z of [-1.4, 0, 1.4]) {
-      r.dazu(kasten(0.14, 1.2, 1.2, 0.07), F.navy, { p: [3.9, 12.65, z] });
-      b.dazu(kasten(0.14, 0.95, 0.95, 0.06), glas, { p: [3.93, 12.65, z] });
-    }
-    void g;
+    for (const [i, z] of [-1.4, 0, 1.4].entries()) bauen(3.9, 12.65, z, 0.92, 0.95, 1, true, i);
+    b.dazu(kugel(0.22, 12), glas, { p: [5.02, 10.05, 0], s: [0.2, 1, 1] });
     const gr = new THREE.Group();
     gr.add(r.netz(), b.netz(lampenMaterial, false));
     return gr;

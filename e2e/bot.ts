@@ -130,8 +130,8 @@ export function finger(page: Page, cdp: CDPSession, breite: number, hoehe: numbe
       if (an === punkte.has(2)) return;
       if (an) { kratzOrt ??= await ort('#kratz'); punkte.set(2, { ...kratzOrt }); await senden('touchStart'); } else { punkte.delete(2); await senden('touchEnd'); }
     },
-    async menueAuf() { await alleLos(); await page.tap('#menueknopf'); },
-    async tippen(sel) { await alleLos(); if (!(await page.locator(sel).isVisible())) return false; await page.tap(sel); return true; },
+    async menueAuf() { await alleLos(); await page.tap('#menueknopf', { timeout: 4000 }).catch(() => {}); },
+    async tippen(sel) { await alleLos(); if (!(await page.locator(sel).isVisible())) return false; return page.tap(sel, { timeout: 4000 }).then(() => true, () => false); },
   };
 }
 
@@ -141,8 +141,11 @@ const winkel = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export async function spielen(page: Page, s: Steuerung, bisRest = 0, melden: (t: string) => void = () => {}) {
   let naechsteMeldung = 11000, ohne = 0;
   const kaeufe: string[] = [];
+  let stand = -1, seit = Date.now();
   for (;;) {
     const l = await lesen(page);
+    // Ohne Fortschritt nicht still weiterlaufen, sondern mit Zustand abbrechen.
+    if (l.rest !== stand) { stand = l.rest; seit = Date.now(); } else if (Date.now() - seit > 120_000) throw new Error(`Seit 2 min kein Fortschritt: ${JSON.stringify(l)}`);
     if (l.phase !== 'spiel' || l.rest <= bisRest) break;
     if (l.rest <= naechsteMeldung) { melden(`noch ${l.rest} Pocken, ${kaeufe.length} Käufe, ${l.fps.toFixed(1)} FPS`); naechsteMeldung = Math.floor(l.rest / 1000) * 1000; }
     await s.abgleich(l);

@@ -15,7 +15,7 @@ const bilder = [
   { name: '2-dreissig', q: 'stand=0.3&tag=0.42', tun: [platz(-2.2, 6.4, 2.9, -1.2, 5.6, 4.2)], kratzen: true },
   { name: '3-siebzig', q: 'stand=0.7&tag=0.55', tun: [platz(-20.2, 8.4, 0, -2, 4.9, 0)] },
   { name: '4-menue', q: 'stand=0.45&tag=0.5', tun: [], menue: true },
-  { name: '5-automatisierung', q: 'stand=0.86&tag=0.6', tun: [platz(19.5, 8.6, 1.2, 0, 5.2, 0.5)] },
+  { name: '5-automatisierung', q: 'stand=0.86&tag=0.6', tun: [platz(12.6, 10.4, 3.6, -3, 5.4, 1.5)] },
   { name: '6-finale', q: 'stand=1&tag=0.6', finale: 28 },
 ];
 const b = await chromium.launch();

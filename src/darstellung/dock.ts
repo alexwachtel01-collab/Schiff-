@@ -70,8 +70,11 @@ export class Dock {
     g.add(this.tor);
 
     // Lichtkegel des Leuchtturms
-    const kegel = new THREE.CylinderGeometry(0.6, 7, 70, 20, 1, true).translate(0, -35, 0).rotateZ(Math.PI / 2);
-    this.lichtkegel = new THREE.Mesh(kegel, new THREE.MeshBasicMaterial({ color: 0xffe3a0, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
+    const kegel = new THREE.CylinderGeometry(0.6, 7, 70, 20, 12, true).translate(0, -35, 0).rotateZ(Math.PI / 2);
+    const kp = kegel.attributes.position, kf = new Float32Array(kp.count * 3);
+    for (let i = 0; i < kp.count; i++) kf.fill((1 - Math.min(1, Math.abs(kp.getX(i)) / 70)) ** 1.6, i * 3, i * 3 + 3);
+    kegel.setAttribute('color', new THREE.BufferAttribute(kf, 3));
+    this.lichtkegel = new THREE.Mesh(kegel, new THREE.MeshBasicMaterial({ color: 0xffe3a0, vertexColors: true, transparent: true, opacity: 0.1, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
     this.lichtkegel.position.set(78, 24.6, -30);
     g.add(this.lichtkegel);
 
