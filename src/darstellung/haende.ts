@@ -45,14 +45,13 @@ export class Haende {
     b.dazu(kugel(0.085, 18), HAND, { p: [s * 0.045, -0.012, 0.0], s: [0.8, 0.95, 1.12] });
     for (let i = 0; i < 4; i++) b.dazu(ring(0.053, 0.027 - (i === 3 ? 0.004 : 0), Math.PI * 1.25, 14), i % 2 ? HAND : HAND2, { p: [0, 0, -0.068 + i * 0.044], r: [0, 0, s > 0 ? 0.5 : Math.PI * 1.25 - 0.0] });
     b.dazu(wurst(0.028, 0.07), HAND2, { p: [-s * 0.015, 0.058, -0.045], r: [Math.PI / 2, 0, s * 0.35] });
+    b.dazu(kugel(0.08, 18), HAND, { p: [s * 0.018, -0.008, 0.078], s: [1.02, 0.98, 0.85] });
     // Bündchen und Ärmel laufen nach unten außen aus dem Bild
-    const r: [number, number, number] = [0.95, s * 0.55, 0];
     const o = (d: number): [number, number, number] => [s * (0.055 + d * 0.42), -0.035 - d * 0.62, 0.045 + d * 0.66];
     b.dazu(ring(0.066, 0.026, undefined, 18), BUND, { p: o(0.06), r: [-0.72, s * 0.35, 0] });
     b.dazu(ring(0.07, 0.026, undefined, 18), BUND, { p: o(0.1), r: [-0.72, s * 0.35, 0] });
     b.dazu(rohr([o(0.12), o(0.3), o(0.6), o(1)], 0.088, 12, 16), AERMEL);
     b.dazu(ring(0.09, 0.02, undefined, 18), 0xd99e1e, { p: o(0.15), r: [-0.72, s * 0.35, 0] });
-    void r;
     const m = b.netz(undefined, false);
     m.receiveShadow = false;
     return m;
@@ -194,7 +193,6 @@ export class Haende {
     const gehen = Math.min(1, lauf), wippX = Math.cos(t * 5.2) * 0.012 * gehen, wippY = -Math.abs(Math.sin(t * 5.2)) * 0.02 * gehen + Math.sin(t * 1.5) * 0.004;
     const zuege = WERKZEUGE[w].zuege, zz = fortschritt * zuege, zp = zz % 1, zugJetzt = Math.floor(zz);
     let px = 0, py = 0, pz = 0, rx = 0, rz = 0;
-    const eile = Math.sin(zp * Math.PI * 2);
     let neuerZug = false;
     if (kratzt) {
       if (w <= 2) {
@@ -213,7 +211,6 @@ export class Haende {
       }
       if (w <= 3) { const takt = w === 3 ? Math.floor(t * 8.3) : zugJetzt; if (takt !== this.zug) { this.zug = takt; neuerZug = true; } }
     }
-    void eile;
     const rein = 1 - (1 - this.wechsel) ** 2;
     const seite = 0.27 + Math.max(0, breit - 1.4) * 0.075;
     this.rechts.position.set(seite - a * 0.07 + px * a + wippX + this.schwungX, -0.275 + a * 0.045 + py * a + wippY + this.schwungY - (1 - rein) * 0.5, -0.74 + pz * a + this.stoss * 0.55);

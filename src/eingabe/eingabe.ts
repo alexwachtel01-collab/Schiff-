@@ -37,6 +37,18 @@ export class Eingabe {
     addEventListener('wheel', (e) => { if (e.ctrlKey) e.preventDefault(); }, { passive: false });
   }
 
+  /** Fängt den Mauszeiger ein. Klappt das nicht, dreht auch die freie Maus den Blick. */
+  fangen() {
+    if (this.art !== 'maus' || document.pointerLockElement === this.flaeche) return;
+    const frei = () => { this.freieMaus = true; };
+    try {
+      if (!this.flaeche.requestPointerLock) return frei();
+      const p = this.flaeche.requestPointerLock() as unknown as Promise<void> | undefined;
+      p?.then?.(() => { this.freieMaus = false; }, frei);
+    } catch { frei(); }
+  }
+  private freieMaus = false;
+
   private setzeArt(a: Art) { if (a !== this.art) { this.art = a; this.onArt(a); } }
 
   private taste(e: KeyboardEvent, an: boolean) {
@@ -51,9 +63,7 @@ export class Eingabe {
     e.preventDefault();
     if (e.pointerType === 'mouse' && !rolle) {
       this.setzeArt('maus');
-      if (document.pointerLockElement !== this.flaeche) {
-        try { const p = this.flaeche.requestPointerLock?.() as unknown as Promise<void> | undefined; p?.catch?.(() => {}); } catch { /* ohne Sperre geht es auch */ }
-      }
+      this.fangen();
       if (e.button === 0) this.mausKratzt = this.einrasten ? !this.mausKratzt : true;
       return;
     }
@@ -82,7 +92,9 @@ export class Eingabe {
   private bewegt(e: PointerEvent) {
     if (e.pointerType === 'mouse' && !this.finger.has(e.pointerId)) {
       if (this.gesperrt) return;
-      if (document.pointerLockElement === this.flaeche || this.mausKratzt || e.buttons) { this.dx += e.movementX * 0.0021 * this.empfindlich; this.dy += e.movementY * 0.0021 * this.empfindlich; }
+      // Manche Browser melden beim Einfangen einzelne riesige Sprünge
+      if (Math.abs(e.movementX) > 500 || Math.abs(e.movementY) > 500) return;
+      if (document.pointerLockElement === this.flaeche || this.freieMaus || this.mausKratzt || e.buttons) { this.dx += e.movementX * 0.0021 * this.empfindlich; this.dy += e.movementY * 0.0021 * this.empfindlich; }
       return;
     }
     const f = this.finger.get(e.pointerId);

@@ -14,7 +14,7 @@ export interface MenueHaken {
 
 const ASTNAMEN: Record<Ast, string> = { tempo: 'Einsatz-leitung', hoehe: 'Höhe', helfer: 'Helfer', wert: 'Verwertung', hand: 'Werkzeug' };
 /** Punkte auf der Blaupause (Anteile), an denen die Äste ansetzen. */
-const ANSATZ: Record<Ast, [number, number]> = { tempo: [0.5, 0.2], hoehe: [0.47, 0.33], helfer: [0.36, 0.52], wert: [0.44, 0.66], hand: [0.3, 0.8] };
+const ANSATZ: Record<Ast, [number, number]> = { tempo: [0.525, 0.15], hoehe: [0.44, 0.33], helfer: [0.36, 0.46], wert: [0.38, 0.66], hand: [0.3, 0.8] };
 
 const PLAN = `<svg id="schiffplan" viewBox="0 0 620 420" fill="none" stroke="#a9d3ea" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round">
 <path id="planrumpf" d="M44 238 Q300 262 520 232 Q560 222 600 196 Q584 292 548 344 Q300 366 84 344 Q50 320 44 238Z" fill="#a9d3ea14"/>
@@ -165,11 +165,15 @@ export class Menue {
     // viewBox behält ihr Seitenverhältnis: wirkliche Lage der Zeichnung bestimmen
     const f = Math.min(s.width / 620, s.height / 420), bx = s.left - p.left + (s.width - 620 * f) / 2, by = s.top - p.top + (s.height - 420 * f) / 2;
     let d = '';
+    const breit = innerWidth >= 1180 && innerHeight >= 620;
     this.el.querySelectorAll<HTMLElement>('.ast').forEach((e) => {
       const ast = e.dataset.ast as Ast, r = e.getBoundingClientRect(), h = e.querySelector('h3')!.getBoundingClientRect();
       const x1 = h.right - p.left + 2, y1 = r.top - p.top + r.height / 2, [ax, ay] = ANSATZ[ast];
-      const x0 = bx + ax * 620 * f, y0 = by + ay * 420 * f, ende = Math.min(...[...e.querySelectorAll('.knoten')].map((k) => k.getBoundingClientRect().left - p.left));
-      d += `<path d="M${x1} ${y1}H${Math.max(x1, ende)}" stroke="#a9d3ea" stroke-width="2.5"/><path d="M${h.left - p.left + 8} ${y1 + 13}H${x1 - 4}" stroke="#a9d3ea88" stroke-width="2"/><circle cx="${x0}" cy="${y0}" r="5" fill="#f6be2c"/><path d="M${x0} ${y0}C${(x0 + x1) / 2} ${y0} ${x0} ${y1 + 13} ${h.left - p.left + 8} ${y1 + 13}" stroke="#f6be2c99" stroke-width="1.8" stroke-dasharray="4 5"/>`;
+      const ende = Math.max(...[...e.querySelectorAll('.knoten')].map((k) => k.getBoundingClientRect().left - p.left + 10));
+      d += `<path d="M${x1} ${y1}H${Math.max(x1, ende)}" stroke="#a9d3ea" stroke-width="3"/>`;
+      if (!breit) return;
+      const x0 = bx + ax * 620 * f, y0 = by + ay * 420 * f, xl = h.left - p.left + 4;
+      d += `<path d="M${x0} ${y0}C${(x0 + xl) / 2} ${y0} ${(x0 + xl) / 2} ${y1} ${xl} ${y1}" stroke="#f6be2c" stroke-width="3"/><circle cx="${x0}" cy="${y0}" r="7" fill="#f6be2c"/>`;
     });
     svg.innerHTML = `<g fill="none">${d}</g>`;
   }

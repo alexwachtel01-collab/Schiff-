@@ -53,12 +53,14 @@ export class Ton {
   }
 
   private ton(f0: number, f1: number, dauer: number, laut: number, welle: OscillatorType = 'sine', ziel?: AudioNode, wann?: number) {
+    if (laut < 0.0005) return;
     const c = this.c!; const t = wann ?? c.currentTime, o = c.createOscillator(), g = c.createGain();
     o.type = welle; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dauer * 0.8);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(laut, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
     o.connect(g).connect(ziel ?? this.fx); o.start(t); o.stop(t + dauer + 0.03);
   }
   private zisch(freq: number, guete: number, dauer: number, laut: number, art: BiquadFilterType = 'bandpass', ende = freq, wann?: number, ziel?: AudioNode) {
+    if (laut < 0.0005) return;
     const c = this.c!; const t = wann ?? c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.rauschen; f.type = art; f.Q.value = guete; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(Math.max(30, ende), t + dauer);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(laut, t + Math.min(0.012, dauer * 0.3)); g.gain.exponentialRampToValueAtTime(0.0001, t + dauer);
@@ -67,7 +69,7 @@ export class Ton {
 
   /** Eine Pocke knackt und ploppt. Bei Serien wandert der Ton nach oben. */
   plopp(laut = 1, w = 0) {
-    if (!this.bereit) return;
+    if (!this.bereit || laut < 0.01) return;
     const t = this.c!.currentTime;
     if (t - this.letztesPlopp < 0.028) return;
     this.kette = t - this.letztesPlopp < 1.6 ? Math.min(this.kette + 1, 14) : 0;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SPIEL } from '../logik/balance';
-import { knet, KNET, kugel, Bauer, lampenMaterial } from './knet';
+import { knet, KNET, kugel, Bauer, lampenMaterial, materialStufe } from './knet';
 
 export type Stufe = 'niedrig' | 'mittel' | 'hoch';
 export const STUFEN: Record<Stufe, { pixel: number; schatten: number; schattenTakt: number; fein: boolean; naheGrenze: number }> = {
@@ -46,7 +46,7 @@ export class Welt {
   constructor(leinwand: HTMLCanvasElement, stufe: Stufe) {
     this.stufe = stufe;
     KNET.fein = STUFEN[stufe].fein;
-    this.renderer = new THREE.WebGLRenderer({ canvas: leinwand, antialias: stufe !== 'niedrig' || devicePixelRatio < 2, powerPreference: 'high-performance' });
+    this.renderer = new THREE.WebGLRenderer({ canvas: leinwand, antialias: stufe !== 'niedrig', powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 0.92;
     this.renderer.shadowMap.enabled = true;
@@ -139,8 +139,7 @@ export class Welt {
     }
     if (KNET.fein !== q.fein) {
       KNET.fein = q.fein;
-      this.szene.traverse((o) => { const m = (o as THREE.Mesh).material; if (m) for (const x of Array.isArray(m) ? m : [m]) x.needsUpdate = true; });
-      this.handSzene.traverse((o) => { const m = (o as THREE.Mesh).material as THREE.Material; if (m) m.needsUpdate = true; });
+      materialStufe(this.szene, q.fein); materialStufe(this.handSzene, q.fein);
     }
     this.groesse();
     this.schattenUhr = 9;

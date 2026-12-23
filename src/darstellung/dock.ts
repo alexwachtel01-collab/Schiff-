@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { zufall } from '../logik/zufall';
-import { Bauer, F, GLSL_RAUSCH, kasten, knetStandard, kugel, lampenMaterial, ring, rohr, wurst, zyl } from './knet';
+import { Bauer, F, GLSL_RAUSCH, kasten, knetStandard, kugel, lampenMaterial, ring, rohr, wurst, zyl, jetzt, mitSparfassung } from './knet';
 
 export const DOCK = { x0: -24, x1: 23, z: 14, kai: 5.6, meer: 4.9, lauf: { x0: -22.6, x1: 21.4, z: 12.7 } };
 
@@ -103,7 +103,7 @@ export class Dock {
 
     // Liegende Muscheln am Boden, wachsen mit dem Fortschritt
     const n = 900;
-    this.haufen = new THREE.InstancedMesh(pockenGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), n);
+    this.haufen = new THREE.InstancedMesh(pockenGeo, jetzt(mitSparfassung(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }))), n);
     const r = zufall(11), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), c = new THREE.Color();
     for (let i = 0; i < n; i++) {
       const x = -15.5 + r() * 30, breit = 4.4 * Math.sqrt(Math.max(0.02, 1 - Math.pow(Math.abs(x) / 16.2, 3)));

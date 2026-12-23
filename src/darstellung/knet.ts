@@ -12,6 +12,29 @@ export const F = {
 
 export const KNET = { fein: true };
 
+/** Zu jedem aufwendigen Material gehört ein schlichtes für schwache Geräte. Getauscht wird im ganzen Baum. */
+export function mitSparfassung<T extends THREE.MeshStandardMaterial>(m: T): T {
+  const l = new THREE.MeshLambertMaterial({ color: m.color, vertexColors: m.vertexColors, transparent: m.transparent, opacity: m.opacity, side: m.side });
+  l.emissive.copy(m.emissive); l.emissiveIntensity = m.emissiveIntensity;
+  // Der warme Saum bleibt, er macht das Gegenlicht aus.
+  l.onBeforeCompile = (s) => {
+    s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `{ float saum = 1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.); saum*=saum*saum;
+      outgoingLight += diffuseColor.rgb*(vec3(1.,.72,.46)*saum*.42+.05); }
+      #include <opaque_fragment>`);
+  };
+  m.userData.spar = l; l.userData.voll = m;
+  return m;
+}
+export function materialStufe(wurzel: THREE.Object3D, voll: boolean) {
+  wurzel.traverse((o) => {
+    const n = o as THREE.Mesh, m = n.material as THREE.Material | undefined;
+    if (!m) return;
+    const neu = voll ? m.userData.voll : m.userData.spar;
+    if (neu) n.material = neu;
+    m.needsUpdate = true; if (neu) neu.needsUpdate = true;
+  });
+}
+
 const RAUSCH = /* glsl */ `
 float kh(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float kn(vec3 x){ vec3 i=floor(x),f=fract(x); f=f*f*(3.-2.*f);
@@ -49,14 +72,14 @@ export function knet(opt: THREE.MeshStandardMaterialParameters & { koernung?: nu
         #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => `knet${KNET.fein}${koernung}${delle}`;
-  return m;
+  return mitSparfassung(m);
 }
 
 type V3 = [number, number, number];
 export interface Lage { p?: V3; r?: V3; s?: V3 | number }
 
 export const kasten = (w: number, h: number, d: number, r = 0.12) =>
-  new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2.05, h / 2.05, d / 2.05));
+  new RoundedBoxGeometry(w, h, d, KNET.fein && Math.max(w, h, d) > 0.3 ? 2 : 1, Math.min(r, w / 2.05, h / 2.05, d / 2.05));
 export const kugel = (r: number, fein = 14) => new THREE.SphereGeometry(r, fein, Math.max(6, Math.round(fein * 0.7)));
 export const wurst = (r: number, l: number, fein = 10) => new THREE.CapsuleGeometry(r, l, 4, fein);
 export const ring = (R: number, r: number, bogen = Math.PI * 2, fein = 24) => new THREE.TorusGeometry(R, r, 8, fein, bogen);
@@ -109,11 +132,14 @@ export class Bauer {
   }
 
   netz(mat: THREE.Material = knetStandard(), schatten = true): THREE.Mesh {
-    const m = new THREE.Mesh(this.geometrie(), mat);
+    const m = new THREE.Mesh(this.geometrie(), jetzt(mat));
     m.castShadow = schatten; m.receiveShadow = true;
     return m;
   }
 }
+
+/** Material passend zur laufenden Grafikstufe. */
+export const jetzt = (m: THREE.Material): THREE.Material => (KNET.fein ? m : (m.userData.spar ?? m));
 
 let standard: THREE.MeshStandardMaterial | null = null;
 export const knetStandard = () => (standard ??= knet());

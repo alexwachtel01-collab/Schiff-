@@ -9,13 +9,16 @@ const umrissBei = (y: number) => { const k = Math.round(Math.min(8.6, Math.max(1
 
 /** Ich-Figur: Laufen, Umsehen, Höhe, Zielwahl. */
 export class Spieler {
-  x = -19.6; z = 9.6; h = 0;
-  gier = -Math.PI / 2 + 0.44; nick = 0.13;
+  x = -21.6; z = 12.2; h = 0;
+  gier = -Math.PI / 2 + 0.42; nick = 0.17;
   nx = 0; nz = 1; lauf = 0;
   readonly auge = new THREE.Vector3();
   readonly blick = new THREE.Vector3();
   ziel = -1; zuHoch = false;
   private vx = 0; private vz = 0; private vh = 0;
+
+  /** Runde Hindernisse im Dock, z. B. Maschinen. */
+  hindernisse: { x: number; z: number; r: number }[] = [];
 
   constructor(private spiel: Spiel) {}
 
@@ -29,6 +32,10 @@ export class Spieler {
     this.vx += (zx - this.vx) * f; this.vz += (zz - this.vz) * f;
     this.x += this.vx * dt; this.z += this.vz * dt;
     this.lauf = Math.hypot(this.vx, this.vz) / SPIEL.laufTempo;
+    for (const o of this.hindernisse) {
+      const ox = this.x - o.x, oz = this.z - o.z, d = Math.hypot(ox, oz), r = o.r + 0.35;
+      if (d < r && d > 0.001) { this.x = o.x + (ox / d) * r; this.z = o.z + (oz / d) * r; }
+    }
     const L = DOCK.lauf;
     this.x = Math.max(L.x0, Math.min(L.x1, this.x)); this.z = Math.max(-L.z, Math.min(L.z, this.z));
     this.vh += (e.hoch * SPIEL.hoehenTempo - this.vh) * (1 - Math.exp(-dt * 8));

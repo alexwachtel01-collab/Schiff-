@@ -1,0 +1,94 @@
+# Schiff
+
+Ein gemütliches 3D-Incremental für den Browser. Die alte Fähre **Berta** liegt im Trockendock und ist mit genau 12.000 Seepocken zugewachsen. Du kratzt sie frei, erst mit einem Löffel, später mit Schallhammer, Laser und einer ganzen Mannschaft aus Krabben, Möwen, Robotern und Waschportalen. Ist die letzte Pocke ab, kommt die Flut.
+
+Alles entsteht aus Code: Modelle, Texturen, Klänge und Musik. Es wird nichts nachgeladen.
+
+## Starten
+
+```bash
+npm install
+npm run dev        # Entwicklung
+npm run build      # Typprüfung und Bau nach dist/
+npm run preview    # gebaute Fassung ansehen
+```
+
+`vercel.json` ist auf das Framework `vite` eingestellt. Repo in Vercel importieren genügt.
+
+## Steuerung
+
+| | PC | Handy und Tablet (quer) |
+|---|---|---|
+| Laufen | WASD oder Pfeile | linker Joystick |
+| Umsehen | Maus | rechts wischen, auch vom Kratz-Knopf aus |
+| Kratzen | linke Maustaste halten | großen Knopf halten |
+| Hoch, runter (ab Leiter) | Leertaste oder E, Umschalt oder Q | Pfeilknöpfe |
+| Menü | Tab | Knopf oben rechts |
+| Radio | R | Einstellungen |
+
+In den Einstellungen gibt es **Dauerkratzen**: einmal tippen statt zwei Stunden halten.
+
+## Prüfen
+
+| Befehl | Was er tut |
+|---|---|
+| `npm test` | Unit-Tests für Zahlen, Pockenfeld, Käufe, Helfer, Spielstand und Balance |
+| `npm run balance` | spielt mit der echten Spiellogik bei 40, 60 und 85 % Handeffizienz bis zum Finale (`-- --liste` zeigt jeden Kauf) |
+| `npm run e2e -- --trace off` | Playwright spielt am PC und mit Handy-Emulation vom Start bis zum Finale und lädt einen Spielstand |
+| `npm run screenshots` | sechs Bilder je Gerät nach `/screenshots` (vorher `npm run build` und `npm run preview`) |
+| `npm run fps` | misst die Bildrate mit allen 12.000 Pocken (ebenso) |
+
+### Testschalter in der Adresse
+
+- `?speed=60` lässt die Spielzeit 60-mal so schnell laufen. Laufen und Umsehen bleiben normal. Der Trefferkreis wächst mit, sonst fände die Hand bei 160 Pocken pro Sekunde nicht genug Ziele.
+- `?test` öffnet `window.__schiff` zum Hineinschauen. `?speed` schließt das ein.
+- `&stand=0.7` startet im Testmodus mit einem vorgespielten Stand (Anteil entfernter Pocken).
+- `&grafik=niedrig|mittel|hoch` und `&tag=0..1` setzen Grafikstufe und Tageszeit fest.
+
+## Aufbau
+
+```
+src/logik/        reine Spiellogik, kein three.js, kein DOM
+  balance.ts      alle Spielzahlen und Texte der Käufe
+  rumpf.ts        Bertas Form als Formel (Pocken, Kollision und Modell nutzen dieselbe)
+  pocken.ts       feste Lage der 12.000 Pocken, sortiert von unten nach oben
+  spiel.ts        Zustand, Käufe, Hand, Helfer, Ereignisse
+  simulation.ts   Käuferstrategien für npm run balance
+  speicher.ts     Spielstand packen, prüfen, laden
+src/darstellung/  three.js: Welt, Berta, Dock, Hände, Helfer, Maschinen, Finale
+src/eingabe/      Tastatur, Maus und Multitouch
+src/ton/          WebAudio: Werkzeuge, Radio, Finalmusik
+src/ui/           Anzeige, Blaupause, Stil
+e2e/              automatische Spieler, Bilder, FPS-Messung
+```
+
+Die Logik schreibt Ereignisse in eine Liste (`ab`, `treffer`, `fund`, `kauf`, `finale`). Die Darstellung liest sie aus und macht Muscheln, Ton und Rückstoß daraus.
+
+## Entscheidungen
+
+**Balance**
+- *Maßstab ist ein Spieler, der immer das günstigste offene Ziel kauft.* Genau das schlägt das Spiel im HUD als Tipp vor. Geht unten der Rumpf aus, spart er zuerst auf Höhe. Mit den vorgegebenen Preisen erfüllt er alle Vorgaben.
+- *Wer jeden Kauf durchrechnet, ist schneller.* Dieser Vergleichsspieler steht mit in der Ausgabe von `npm run balance`. Bei 85 % Effizienz ist er nach rund 88 Minuten fertig und bei 40 % wartet er einmal gut 10 Minuten auf einen großen Kauf. Die Vorgabe 110 bis 180 Minuten gilt also nicht für ihn.
+- *„Alle Helfer schneller“ ersetzt sich*: Pfeife x1,2, dann Dienstplan x1,4, dann Leitstand x1,7. Die Faktoren werden nicht miteinander malgenommen.
+- *Handeffizienz* ist der Anteil der Zeit, in dem wirklich gekratzt wird.
+- *Anschreiben*: Ist unten alles blank, arbeitet kein Helfer und fehlt Geld, kostet die nächste Höhe nur, was in der Tasche ist. So kann auch ein ungeschickter Käufer nie stecken bleiben. Ein Test mit Zufallskäufern prüft das.
+
+**Spiel**
+- Erreichbarkeit geht nach Rang: 12 % sind genau die untersten 1.440 Pocken. Die Geräte fahren so hoch, dass deren oberste Reihe bequem vor den Augen liegt.
+- Leiter, Gerüst, Hebebühne und Gondel stehen immer unter den Stiefeln und rollen mit. Niemand muss etwas verschieben.
+- Breite Werkzeuge lösen mehrere Pocken pro Treffer, das Tempo pro Minute bleibt exakt das vorgegebene. Fortschritt geht beim Zielwechsel nicht verloren.
+- Helfer haben Vorlieben (Krabben unten, Möwen oben, Roboter waagerechte Bahnen, Seilbürsten senkrechte, Portale längs übers ganze Schiff). Ist ihr Bereich leer, arbeiten sie woanders weiter.
+- Funde bringen kein Geld, sonst würden sie die Balance verschieben.
+- Fehlt lange ein Ziel oder sind nur noch wenige Pocken übrig, zeigt ein Pfeil zur nächsten.
+- Geld wird beim Ablösen gutgeschrieben. Die fallende Muschel ist die Darstellung dazu, so geht beim Schließen nichts verloren.
+
+**Darstellung**
+- Eine `InstancedMesh` je Rumpfabschnitt (84 Stück, zusammen 12.000 Pocken). Abgewandte und unsichtbare Abschnitte werden nicht gezeichnet, ferne bekommen ein gröberes Modell.
+- Der Lack liegt unter einer Maske, die jede entfernte Pocke an ihrer Stelle freilegt.
+- Drei Grafikstufen. Die Stufe wird nach Gerät gewählt und bei anhaltend unter 34 FPS gesenkt. „Niedrig“ tauscht alle Materialien gegen schlichte, behält aber Schatten und Gegenlicht.
+- Die Bilder in der Blaupause sind kleine Aufnahmen der echten 3D-Modelle.
+- Beim ersten Tippen auf Android geht das Spiel ins Vollbild und sperrt das Querformat, wenn der Browser das erlaubt. iPhone Safari erlaubt beides nicht, dort kommt der Hinweis zum Drehen.
+
+**Tests**
+- Headless-Chromium meldet unter Pointer Lock absolute statt relative Mauswege. Der PC-Durchlauf testet deshalb den Weg ohne Zeigerfang, den das Spiel als Ausweichlösung mitbringt. Den Zeigerfang selbst sollte man einmal von Hand prüfen.
+- Die Handy-Emulation ist Chromium mit iPhone-Maßen und echten Touch-Ereignissen, kein Safari. Auf echten Geräten wurde nicht getestet.

@@ -63,6 +63,9 @@ welt.szene.add(berta.gruppe, dock.gruppe, maschinen.gruppe, partikel.gruppe, hel
 const haende = new Haende(welt.handSzene, welt.handKamera);
 maschinen.schritt(0, spiel.z.wert, spiel.z.tempo, true);
 const spieler = new Spieler(spiel);
+const FEST = [{ x: -17.2, z: 11.6, r: 0.75 }, { x: -15.8, z: 12.1, r: 0.6 }, { x: 20.3, z: 10.6, r: 1 }];
+const hindernisse = () => { spieler.hindernisse = [...FEST, ...maschinen.hindernisse()]; };
+hindernisse();
 const ton = new Ton();
 const hud = new Hud(spiel);
 const finale = new Finale(welt, berta, dock, ton, helfer, maschinen, partikel);
@@ -107,10 +110,12 @@ const menue = new Menue(spiel, {
   zu: () => menueZu(), neu: neuAnfangen, tipp: () => ton.tipp(), pfiff: () => ton.pfiff(),
   senderName: () => SENDER[einst.sender % SENDER.length].name,
 });
+let zuletztZu = 0;
 const menueAuf = (wahl?: string) => { if (phase !== 'spiel') return; eingabe.sperren(true); menue.oeffnen(wahl); $('hud').classList.add('weg'); ton.tipp(); };
-const menueZu = () => { menue.schliessen(); if (phase === 'spiel') { eingabe.sperren(false); $('hud').classList.remove('weg'); } ton.tipp(); sichern(); };
+const menueZu = () => { menue.schliessen(); zuletztZu = performance.now(); if (phase === 'spiel') { eingabe.sperren(false); eingabe.fangen(); $('hud').classList.remove('weg'); } ton.tipp(); sichern(); };
 eingabe.onMenue = () => (menue.offen ? menueZu() : menueAuf());
-$('menueknopf').onclick = () => menueAuf();
+// „Zurück“ und Menüknopf liegen übereinander: ein Doppeltipp soll nicht gleich wieder öffnen.
+$('menueknopf').onclick = () => { if (performance.now() - zuletztZu > 350) menueAuf(); };
 $('ziel').onclick = () => menueAuf(hud.ziel()?.a.id);
 addEventListener('keydown', (e) => { if (e.code === 'Escape' && menue.offen) menueZu(); });
 anwenden();
@@ -129,7 +134,7 @@ $('los').onclick = () => {
   if (spiel.fertig) { finaleStarten(); return; }
   phase = 'spiel';
   $('hud').classList.remove('weg');
-  eingabe.sperren(false);
+  eingabe.sperren(false); eingabe.fangen();
 };
 
 function finaleStarten() {
@@ -180,7 +185,7 @@ function ereignisse() {
       hud.fund(e.nummer); ton.fund();
       partikel.glitzern(f.x[e.id], f.y[e.id], f.z[e.id] + f.nz[e.id] * 0.2, 0xffd860, 26, 2.2);
     } else if (e.typ === 'kauf') {
-      ton.kauf(); meister.freuen();
+      ton.kauf(); meister.freuen(); maschinen.schritt(0, spiel.z.wert, spiel.z.tempo); hindernisse();
       if (e.id === 'tempo:1') ton.pfiff();
       if (e.ast === 'hoehe') hud.hinweis(eingabe.art === 'touch' ? 'Mit den Pfeilknöpfen fährst du hoch und runter' : '<kbd>Leertaste</kbd> hoch, <kbd>Umschalt</kbd> runter', 9);
       sichern();
@@ -214,13 +219,14 @@ function hinweise() {
 
 // ---------- Bildschleife ----------
 let letzte = performance.now(), sicherUhr = 0, hudUhr = 0, hinweisUhr = 0, figurUhr = 0;
-const messung = { bilder: 0, seit: performance.now(), fps: 0, ruhe: 0 };
+const messung = { bilder: 0, seit: performance.now(), fps: 0, ruhe: 0, js: 0 };
 const blickM = new THREE.Euler(0, 0, 0, 'YXZ');
 
 function bild(jetzt: number) {
   requestAnimationFrame(bild);
   const roh = (jetzt - letzte) / 1000; letzte = jetzt;
   if (document.hidden) return;
+  const beginn = performance.now();
   const dt = Math.min(TEST ? 0.3 : 0.1, Math.max(0, roh));
   messung.bilder++;
   if (jetzt - messung.seit > 1000) {
@@ -278,7 +284,11 @@ function bild(jetzt: number) {
   if (menue.offen) {
     // Im Menü reicht hinten ein Standbild. Der Dockmeister bewegt sich in Knetfilm-Schritten.
     if ((figurUhr += dt) > 1 / 14) { const c = menue.figur; if (c) meister.zeichnen(welt.renderer, c, figurUhr); figurUhr = 0; }
-  } else welt.zeichnen(phase === 'spiel');
+  } else {
+    // Rechenzeit ohne das Zeichnen, gleitend gemittelt
+    messung.js += (performance.now() - beginn - messung.js) * 0.1;
+    welt.zeichnen(phase === 'spiel');
+  }
 }
 requestAnimationFrame(bild);
 

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { kugel } from './knet';
+import { kugel, jetzt, mitSparfassung } from './knet';
 
 /** Ein Vorrat gleicher Teilchen in einem InstancedMesh. */
 class Schwarm {
@@ -66,7 +66,7 @@ export class Partikel {
 
   constructor(pocke: THREE.BufferGeometry, niedrig: boolean) {
     const f = niedrig ? 0.5 : 1;
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+    const mat = jetzt(mitSparfassung(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 })));
     this.muscheln = new Schwarm(pocke, mat, 320 * f, 11, 0, true, (x, y, z) => this.onAufprall(x, y, z));
     this.splitter = new Schwarm(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ flatShading: true }), 420 * f, 12, 0, true);
     const weich = new THREE.MeshLambertMaterial({ transparent: true, opacity: 0.62, depthWrite: false });

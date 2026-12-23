@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { Bauer, F, kasten, kugel, lampenMaterial, ring, rohr, wurst, zyl } from './knet';
+import { Bauer, F, kasten, kugel, lampenMaterial, ring, rohr, wurst, zyl, jetzt, mitSparfassung } from './knet';
 
-interface Maschine { gruppe: THREE.Group; an: boolean; erschienen: number; laufen: (t: number, dt: number) => void }
+interface Maschine { gruppe: THREE.Group; r: number; an: boolean; erschienen: number; laufen: (t: number, dt: number) => void }
 
 /** Jede Wertstufe und jede Tempostufe steht als eigenes Ding im Dock. */
 export class Maschinen {
@@ -13,13 +13,13 @@ export class Maschinen {
   constructor(pocke: THREE.BufferGeometry) {
     const Z = 11.5;
     this.wert.push(this.eimer(-11.5, Z, pocke), this.band(-5.6, Z, pocke), this.muehle(2.2, Z), this.stand(9.2, Z, pocke), this.fabrik(16.2, Z - 0.3));
-    this.tempo.push(this.pfeife(-19, Z - 0.6), this.dienstplan(-20.8, 6.6), this.leitstand(-21, -3));
+    this.tempo.push(this.pfeife(-22.4, 9.6), this.dienstplan(-20.8, 6.6), this.leitstand(-21, -3));
   }
 
-  private fertig(g: THREE.Group, laufen: Maschine['laufen'] = () => {}): Maschine {
+  private fertig(g: THREE.Group, r: number, laufen: Maschine['laufen'] = () => {}): Maschine {
     g.visible = false;
     this.gruppe.add(g);
-    return { gruppe: g, an: false, erschienen: 0, laufen };
+    return { gruppe: g, r, an: false, erschienen: 0, laufen };
   }
   private muschelhaufen(b: Bauer, geo: THREE.BufferGeometry, x: number, y: number, z: number, r: number, n: number) {
     for (let i = 0; i < n; i++) {
@@ -38,7 +38,7 @@ export class Maschinen {
     this.muschelhaufen(b, p, 0, 1.22, 0, 0.85, 60);
     g.add(b.netz());
     g.position.set(x, 0, z);
-    return this.fertig(g, (t) => { g.rotation.z = Math.sin(t * 1.3) * 0.008; });
+    return this.fertig(g, 1.2, (t) => { g.rotation.z = Math.sin(t * 1.3) * 0.008; });
   }
 
   private band(x: number, z: number, p: THREE.BufferGeometry) {
@@ -62,11 +62,11 @@ export class Maschinen {
       const m = w.netz(); const [px, py] = oben(t); m.position.set(px, py, 0); walzen.push(m); roll.add(m);
     }
     const last: THREE.Mesh[] = [];
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, color: 0xf0dfc4 });
+    const mat = jetzt(mitSparfassung(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, color: 0xf0dfc4 })));
     for (let i = 0; i < 14; i++) { const m = new THREE.Mesh(p, mat); m.scale.setScalar(0.13); m.castShadow = true; last.push(m); roll.add(m); }
     g.add(roll);
     g.position.set(x, 0, z);
-    return this.fertig(g, (t, dt) => {
+    return this.fertig(g, 2.3, (t, dt) => {
       walzen.forEach((w) => { w.rotation.z -= dt * 3; });
       last.forEach((m, i) => { const s = (t * 0.14 + i / 14) % 1, [px, py] = oben(s); m.position.set(px, py + 0.2, Math.sin(i * 9) * 0.33); m.rotation.set(i, i * 2, 0); });
     });
@@ -91,7 +91,7 @@ export class Maschinen {
     }
     const fl = f.netz(); fl.position.set(0, 3.35, -1.42); g.add(fl);
     g.position.set(x, 0, z);
-    return this.fertig(g, (_t, dt) => { fl.rotation.z += dt * 1.3; });
+    return this.fertig(g, 1.8, (_t, dt) => { fl.rotation.z += dt * 1.3; });
   }
 
   private stand(x: number, z: number, p: THREE.BufferGeometry) {
@@ -120,7 +120,7 @@ export class Maschinen {
     for (let i = 0; i < 8; i++) l.dazu(kugel(0.07, 8), [0xffd070, 0xff9a70, 0xa8e0c8][i % 3], { p: [-1.75 + i * 0.5, 2.42, -1.42] });
     g.add(b.netz(), l.netz(lampenMaterial, false));
     g.position.set(x, 0, z);
-    return this.fertig(g);
+    return this.fertig(g, 2.1);
   }
 
   private fabrik(x: number, z: number) {
@@ -139,7 +139,7 @@ export class Maschinen {
     const mat = new THREE.MeshLambertMaterial({ color: 0xfff6e6, transparent: true, opacity: 0.85 });
     const puff = Array.from({ length: 6 }, () => { const m = new THREE.Mesh(kugel(0.5, 10), mat); g.add(m); return m; });
     g.position.set(x, 0, z);
-    return this.fertig(g, (t) => puff.forEach((m, i) => {
+    return this.fertig(g, 2.6, (t) => puff.forEach((m, i) => {
       const s = (t * 0.25 + i / 6) % 1;
       m.position.set(2.0 - s * 1.6, 6.3 + s * 3.6, 0.9 + Math.sin(s * 5 + i) * 0.3);
       m.scale.setScalar((0.5 + s * 1.5) * Math.sin(Math.min(1, s * 5) * 1.57) * (1 - s ** 3));
@@ -154,7 +154,7 @@ export class Maschinen {
     b.dazu(kasten(0.3, 0.12, 0.12, 0.05), F.gelb, { p: [0.14, 1.96, -0.12] });
     b.dazu(ring(0.24, 0.025), F.rot, { p: [-0.12, 1.62, -0.1] });
     g.add(b.netz()); g.position.set(x, 0, z); g.rotation.y = 0.6;
-    return this.fertig(g);
+    return this.fertig(g, 0.5);
   }
   private dienstplan(x: number, z: number) {
     const g = new THREE.Group(), b = new Bauer(0.008);
@@ -163,7 +163,7 @@ export class Maschinen {
     const farben = [F.orange, F.weiss, F.tuerkis, F.gelb, F.navy, F.rot];
     for (let r = 0; r < 3; r++) for (let c = 0; c < 5; c++) if ((r * 5 + c) % 4) b.dazu(kasten(0.06, 0.3, 0.32, 0.02), farben[(r * 2 + c) % 6], { p: [0.16 - r * 0.045, 2.1 - r * 0.42 + 0.02, -0.82 + c * 0.41], r: [0, 0, 0.12] });
     g.add(b.netz()); g.position.set(x, 0, z);
-    return this.fertig(g);
+    return this.fertig(g, 1.1);
   }
   private leitstand(x: number, z: number) {
     const g = new THREE.Group(), b = new Bauer(0.012), l = new Bauer(0);
@@ -176,7 +176,12 @@ export class Maschinen {
     for (let i = 0; i < 5; i++) l.dazu(kugel(0.07, 8), [0xff7050, 0x90e0a0, 0xffd060][i % 3], { p: [1.27, 2.35, -1.1 + i * 0.55] });
     for (let i = 0; i < 7; i++) b.dazu(wurst(0.04, 0.6), F.stahl, { p: [1.2, 0.2 + i * 0.3, 1.75], r: [Math.PI / 2, 0, 0] });
     g.add(b.netz(), l.netz(lampenMaterial, false)); g.position.set(x, 0, z);
-    return this.fertig(g);
+    return this.fertig(g, 2.0);
+  }
+
+  /** Kreise, durch die man nicht laufen kann. */
+  hindernisse(): { x: number; z: number; r: number }[] {
+    return [...this.wert, ...this.tempo].filter((m) => m.an).map((m) => ({ x: m.gruppe.position.x, z: m.gruppe.position.z, r: m.r }));
   }
 
   schritt(dt: number, wert: number, tempo: number, sofort = false) {

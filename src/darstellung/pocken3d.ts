@@ -1,20 +1,21 @@
 import * as THREE from 'three';
 import type { Pockenfeld } from '../logik/pocken';
+import { jetzt, mitSparfassung } from './knet';
 import { zufall } from '../logik/zufall';
 
 const TEILE_U = 14, TEILE_V = 3;
 
 /** Kleiner gerippter Krater: außen Kalkplatten, innen dunkel. */
-export function pockenGeometrie(fein: boolean): THREE.BufferGeometry {
-  const n = fein ? 10 : 6;
+export function pockenGeometrie(guete: 0 | 1 | 2): THREE.BufferGeometry {
+  const fein = guete === 2, n = fein ? 14 : guete ? 6 : 5;
   const ringe = fein
     ? [[1, -0.08, 0.42], [0.86, 0.3, 0.72], [0.62, 0.66, 0.95], [0.46, 0.74, 1.08], [0.3, 0.5, 0.3], [0, 0.4, 0.16]]
-    : [[1, -0.08, 0.45], [0.52, 0.72, 1.02], [0, 0.42, 0.16]];
+    : guete ? [[1, -0.08, 0.45], [0.52, 0.72, 1.02], [0, 0.42, 0.16]] : [[0.98, 0.0, 1.0], [0, 0.62, 0.42]];
   const pos: number[] = [], col: number[] = [], idx: number[] = [];
   ringe.forEach(([r, y, h], k) => {
     for (let i = 0; i < n; i++) {
-      const w = (i / n) * Math.PI * 2, rippe = fein && k < 4 ? (i % 2 ? 0.91 : 1.07) : 1;
-      pos.push(Math.cos(w) * r * rippe, y * (fein && k === 3 ? (i % 2 ? 0.93 : 1.08) : 1), Math.sin(w) * r * rippe);
+      const w = (i / n) * Math.PI * 2, rippe = fein && k < 4 ? (i % 2 ? 0.94 : 1.05) : 1;
+      pos.push(Math.cos(w) * r * rippe, y * (fein && k === 3 ? (i % 2 ? 0.95 : 1.06) : 1), Math.sin(w) * r * rippe);
       const f = h * (i % 2 && k < 4 ? 0.92 : 1);
       col.push(f, f * (k >= ringe.length - 2 && fein ? 0.85 : 0.97), f * (k >= ringe.length - 2 && fein ? 0.8 : 0.92));
     }
@@ -34,7 +35,7 @@ export function pockenGeometrie(fein: boolean): THREE.BufferGeometry {
 
 const TOENE = [0xf3e6cd, 0xe9d3ae, 0xdcc6a4, 0xe8c4ae, 0xcfcab2, 0xf0dcb8, 0xc9b594, 0xd9d2c2];
 
-interface Teil { netz: THREE.InstancedMesh; ids: number[]; mitte: THREE.Vector3; fern: boolean }
+interface Teil { netz: THREE.InstancedMesh; ids: number[]; mitte: THREE.Vector3; guete: number; proben: number[] }
 
 /** Alle 12.000 Pocken als InstancedMesh, in Abschnitte geteilt, damit Unsichtbares nicht gezeichnet wird. */
 export class Pocken3D {
@@ -42,15 +43,16 @@ export class Pocken3D {
   private teile: Teil[] = [];
   private teilVon = new Int16Array(12000);
   private platz = new Int16Array(12000);
-  readonly nahGeo = pockenGeometrie(true);
-  readonly fernGeo = pockenGeometrie(false);
+  readonly nahGeo = pockenGeometrie(2);
+  readonly fernGeo = pockenGeometrie(1);
+  private geos = [pockenGeometrie(0), this.fernGeo, this.nahGeo];
   readonly farbe: THREE.Color[] = [];
   private basis: Float32Array;
   private gewackelt: number[] = [];
 
   constructor(private f: Pockenfeld, entfernt: Uint8Array) {
     const r = zufall(7);
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 });
+    const mat = mitSparfassung(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }));
     mat.envMapIntensity = 0.45;
     const eimer: number[][] = Array.from({ length: TEILE_U * TEILE_V * 2 }, () => []);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), dreh = new THREE.Quaternion(), oben = new THREE.Vector3(0, 1, 0), n = new THREE.Vector3();
@@ -67,7 +69,7 @@ export class Pocken3D {
       if (!entfernt[i]) eimer[t].push(i);
     }
     for (const ids of eimer) {
-      const netz = new THREE.InstancedMesh(this.fernGeo, mat, Math.max(1, ids.length));
+      const netz = new THREE.InstancedMesh(this.fernGeo, jetzt(mat), Math.max(1, ids.length));
       netz.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       const kiste = new THREE.Box3(), p = new THREE.Vector3();
       ids.forEach((id, k) => {
@@ -83,7 +85,7 @@ export class Pocken3D {
       netz.receiveShadow = true;
       netz.visible = ids.length > 0;
       this.gruppe.add(netz);
-      this.teile.push({ netz, ids, mitte: netz.boundingSphere.center, fern: true });
+      this.teile.push({ netz, ids, mitte: netz.boundingSphere.center, guete: 1, proben: ids.filter((_, k) => k % 7 === 0) });
     }
   }
 
@@ -126,12 +128,15 @@ export class Pocken3D {
     t.netz.instanceMatrix.needsUpdate = true;
   }
 
-  /** Nahe Abschnitte fein, ferne grob. */
+  /** Nahe Abschnitte fein, ferne grob, abgewandte gar nicht. */
   schritt(auge: THREE.Vector3, naheGrenze: number) {
+    const f = this.f, v = this.gruppe.parent!.position;
     for (const t of this.teile) {
-      const r = t.netz.boundingSphere!.radius;
-      const fern = t.mitte.distanceTo(auge) - r > naheGrenze - 2.5 || naheGrenze === 0;
-      if (fern !== t.fern) { t.fern = fern; t.netz.geometry = fern ? this.fernGeo : this.nahGeo; }
+      if (!t.ids.length) continue;
+      const d = t.mitte.distanceTo(auge) - t.netz.boundingSphere!.radius;
+      const g = d < naheGrenze - 2.5 && naheGrenze ? 2 : d < (naheGrenze ? 24 : 5) ? 1 : 0;
+      if (g !== t.guete) { t.guete = g; t.netz.geometry = this.geos[g]; }
+      t.netz.visible = t.proben.some((i) => (auge.x - v.x - f.x[i]) * f.nx[i] + (auge.y - v.y - f.y[i]) * f.ny[i] + (auge.z - v.z - f.z[i]) * f.nz[i] > -0.35);
     }
   }
 }

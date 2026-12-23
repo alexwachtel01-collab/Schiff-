@@ -45,20 +45,27 @@ export class Hoehengeraet {
       add(l, () => {});
     } else if (stufe === 2) {
       const b = new Bauer(0.01);
-      for (const x of [-0.95, 0.95]) for (const z of [-0.5, 0.75]) {
-        b.dazu(wurst(0.05, 5.0), F.orange, { p: [x, 2.7, z] });
+      for (const x of [-1.05, 1.05]) for (const z of [-0.5, 0.75]) {
         b.dazu(zyl(0.17, 0.17, 0.12), F.dunkel, { p: [x, 0.17, z], r: [Math.PI / 2, 0, 0] });
       }
-      for (let y = 0.6; y < 5; y += 1.5) {
-        for (const z of [-0.5, 0.75]) b.dazu(wurst(0.035, 1.9), F.creme, { p: [0, y, z], r: [0, 0, Math.PI / 2] });
-        for (const x of [-0.95, 0.95]) b.dazu(wurst(0.035, 1.2), F.creme, { p: [x, y, 0.12], r: [Math.PI / 2, 0, 0] });
+      for (let y = 0.6; y < 4.5; y += 1.5) {
+        for (const z of [0.75]) b.dazu(wurst(0.035, 1.9), F.creme, { p: [0, y, z], r: [0, 0, Math.PI / 2] });
+        for (const x of [-1.05, 1.05]) b.dazu(wurst(0.035, 1.2), F.creme, { p: [x, y, 0.12], r: [Math.PI / 2, 0, 0] });
         b.dazu(wurst(0.03, 2.3), F.creme, { p: [0, y + 0.75, 0.75], r: [0, 0, 0.92] });
       }
-      add(b.netz(), () => {});
+      const streben = b.netz();
+      add(streben, (h) => { streben.scale.y = Math.max(0.35, (h + 0.1) / 5.1); });
+      for (const x of [-1.05, 1.05]) for (const z of [-0.5, 0.75]) {
+        const m = new Bauer(0).dazu(zyl(0.05, 0.05, 1, 0.03, 10), F.orange, { p: [0, 0.5, 0] }).netz();
+        m.position.set(x, 0.2, z);
+        add(m, (h) => { m.scale.y = Math.max(0.3, h - 0.2 + (z > 0 ? 1.05 : 0)); });
+      }
+      const griff = new Bauer(0).dazu(wurst(0.035, 2.1), F.creme, { p: [0, 0, 0.75], r: [0, 0, Math.PI / 2] }).netz();
+      add(griff, (h) => { griff.position.y = h + 1.0; });
       const p = new Bauer(0.01);
       for (let i = 0; i < 4; i++) p.dazu(kasten(2.0, 0.08, 0.32, 0.035), i % 2 ? F.holz : 0xa06436, { p: [0, -0.05, -0.36 + i * 0.33] });
-      add(p.netz(), () => {});
-      this.teile[1].mach = (h) => { this.teile[1].o.position.y = h; };
+      const bretter = p.netz();
+      add(bretter, (h) => { bretter.position.y = Math.max(0.3, h); });
     } else if (stufe === 3) {
       const f = new Bauer(0.012);
       f.dazu(kasten(2.3, 0.5, 1.5, 0.16), F.gelb, { p: [0, 0.42, 0.2] });
