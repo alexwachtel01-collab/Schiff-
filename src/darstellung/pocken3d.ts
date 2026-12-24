@@ -207,10 +207,42 @@ export class Pocken3D {
   }
 
   /** Lässt die angekratzten Pocken wackeln und zurückspringen. */
-  wackeln(ids: number[], staerke: number, zeit: number) {
-    for (const id of this.gewackelt) if (!ids.includes(id)) this.setzen(id, 0, 0);
-    for (const id of ids) this.setzen(id, staerke, zeit);
+  wackeln(ids: number[], staerke: number, zeit: number, farbe?: THREE.Color, anteil = 0) {
+    for (const id of this.gewackelt) if (!ids.includes(id)) { this.setzen(id, 0, 0); this.toenen(id); }
+    for (const id of ids) { this.setzen(id, staerke, zeit); this.toenen(id, farbe, anteil); }
     this.gewackelt = ids.slice();
+  }
+  /** Färbt eine einzelne Pocke ein, etwa mit Frost oder Glut. Ohne Farbe kommt ihre eigene zurück. */
+  private toenen(id: number, farbe?: THREE.Color, anteil = 0) {
+    const t = this.teile[this.teilVon[id]], k = this.platz[id];
+    if (t.ids[k] !== id) return;
+    const a = t.netz.instanceColor!.array, e = this.farbe[id], f = farbe ?? e;
+    a[k * 3] = e.r + (f.r - e.r) * anteil; a[k * 3 + 1] = e.g + (f.g - e.g) * anteil; a[k * 3 + 2] = e.b + (f.b - e.b) * anteil;
+    t.netz.instanceColor!.needsUpdate = true;
+  }
+  private beben: { id: number; ab: number; kraft: number }[] = [];
+  private bebenUhr = 0;
+  /** Druckwelle: die Pocken ringsum schaukeln, außen später und schwächer. */
+  erschuettern(mitte: number, radius: number) {
+    const f = this.f;
+    this.beben.length = 0; this.bebenUhr = 0;
+    for (const t of this.teile) for (const id of t.ids) {
+      const d = Math.hypot(f.x[id] - f.x[mitte], f.y[id] - f.y[mitte], f.z[id] - f.z[mitte]);
+      if (d < radius) this.beben.push({ id, ab: d * 0.13, kraft: 1 - d / radius });
+    }
+  }
+  private bebenSchritt(dt: number) {
+    if (!this.beben.length) return;
+    this.bebenUhr += dt;
+    let lebt = false;
+    for (const b of this.beben) {
+      const t = this.bebenUhr - b.ab;
+      if (t < 0) { lebt = true; continue; }
+      const s = t < 0.45 ? b.kraft * (1 - t / 0.45) * 1.1 : 0;
+      if (s) lebt = true;
+      if (!this.gewackelt.includes(b.id)) this.setzen(b.id, s, this.bebenUhr);
+    }
+    if (!lebt) this.beben.length = 0;
   }
   private setzen(id: number, s: number, zeit: number) {
     const t = this.teile[this.teilVon[id]], k = this.platz[id];
@@ -231,6 +263,7 @@ export class Pocken3D {
   /** Nahe Abschnitte fein, ferne grob, abgewandte gar nicht. */
   schritt(auge: THREE.Vector3, naheGrenze: number, dt = 0) {
     this.zeit.value += dt;
+    this.bebenSchritt(dt);
     const f = this.f, v = this.gruppe.parent!.position;
     for (const t of this.teile) {
       if (!t.ids.length) continue;

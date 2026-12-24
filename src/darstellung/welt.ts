@@ -34,6 +34,7 @@ export class Welt {
   private handHemi = new THREE.HemisphereLight(0xffffff, 0x9a7458, 1.2);
   private himmel: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
   private wolken: THREE.Mesh[] = [];
+  private wolkenStoff: (THREE.MeshStandardMaterial | THREE.MeshLambertMaterial)[] = [];
   sonnenRichtung = new THREE.Vector3(1, 0.5, 0.3).normalize();
   nacht = 0;
   tageszeit = 0.5;
@@ -64,7 +65,14 @@ export class Welt {
         void main(){ vec3 d=normalize(v); float h=max(d.y,0.);
           vec3 c=mix(unten,oben,smoothstep(.04,.62,h)); c=mix(dunst,c,smoothstep(-.02,.16,h));
           float s=max(dot(d,richtung),0.);
-          c+=sonne*(pow(s,7.)*.28+pow(s,60.)*.45)*glut; c=mix(c,vec3(1.,.95,.82)*1.5,smoothstep(.9972,.9982,s)*glut);
+          c+=sonne*(pow(s,7.)*.28+pow(s,60.)*.45)*glut; 
+          // Zwei Lagen Schleierwolken, breit gezogen, zur Sonne hin heller
+          vec2 q=d.xz/(h+.16); float z1=sin(q.x*1.7+sin(q.y*2.3)*1.3)*sin(q.y*3.1+q.x*.6), z2=sin(q.x*4.3-q.y*1.1+z1)*sin(q.y*7.3+z1*2.);
+          float schleier=smoothstep(.12,.95,z1*.7+z2*.38+.12)*smoothstep(.05,.2,h);
+          c=mix(c,mix(dunst,sonne,.35)*1.12,schleier*.42);
+          // Sonne mit zwei weichen Höfen
+          c+=sonne*(smoothstep(.984,.9925,s)*.1+smoothstep(.9925,.9965,s)*.14)*glut;
+          c=mix(c,mix(sonne,vec3(1.,.96,.84),.7)*1.45,smoothstep(.9966,.998,s)*glut);
           gl_FragColor=vec4(c,1.);
           #include <tonemapping_fragment>
           #include <colorspace_fragment>
@@ -91,16 +99,21 @@ export class Welt {
     this.groesse();
   }
 
+  /** Bauschige Haufenwolken mit flachem Bauch. Ohne Dunst, sonst verlieren sie auf die Entfernung jede Form. */
   private wolkenBauen() {
-    const mat = knet({ roughness: 1, delle: 0.4 });
-    mat.emissive.setHex(0x8a7a70); mat.emissiveIntensity = 0.5;
+    const mat = knet({ roughness: 1, delle: 0.4 }), spar = mat.userData.spar as THREE.MeshLambertMaterial;
+    for (const m of [mat, spar]) { m.fog = false; m.emissiveIntensity = 0.42; }
+    this.wolkenStoff = [mat, spar];
+    const toene = [0xfff6e6, 0xffeedd, 0xffe2d2];
     for (let i = 0; i < 11; i++) {
       const b = new Bauer(0);
-      const n = 4 + (i % 3);
+      const n = 5 + (i % 3);
       for (let j = 0; j < n; j++) {
-        const g = 5 + ((i * 7 + j * 5) % 5);
-        b.dazu(kugel(g, 12), 0xfff2de, { p: [(j - n / 2) * 7, Math.sin(j * 2.1 + i) * 2, Math.cos(j * 3 + i) * 3], s: [1.15, 0.72, 0.9] });
+        const mitte = 1 - Math.abs((j + 0.5) / n - 0.5) * 2, g = 3.6 + mitte * 4.6 + ((i * 7 + j * 5) % 3) * 0.7, x = (j - (n - 1) / 2) * 6.2;
+        b.dazu(kugel(g, 14), toene[(i + j) % 3], { p: [x, g * 0.55, Math.cos(j * 3 + i) * 2.4], s: [1.05, 0.95, 0.9] });
+        b.dazu(kugel(g * 0.55, 10), toene[0], { p: [x + g * 0.55, g * 1.05, 2.6 + Math.sin(j * 2 + i) * 2] });
       }
+      b.dazu(kugel(1, 16), 0xf3cfc4, { p: [0, 0.4, 0], s: [n * 3.9, 2.3, 6.5] });
       const m = b.netz(mat, false);
       m.receiveShadow = false;
       const w = (i / 11) * Math.PI * 2 + 0.3;
@@ -185,6 +198,8 @@ export class Welt {
     this.handSonne.color.copy(this.sonne.color); this.handSonne.intensity = 1.3 + this.sonne.intensity * 0.35;
     this.handHemi.intensity = this.hemi.intensity * 0.85;
     this.szene.environmentIntensity = 0.3 + 0.3 * (1 - this.nacht);
+    // Wolken nehmen die Farbe der Luft an
+    for (const m of this.wolkenStoff) m.emissive.copy(u.dunst.value).lerp(u.oben.value, 0.25);
     lampenMaterial.color.setScalar(0.75 + this.nacht * 0.9);
   }
 

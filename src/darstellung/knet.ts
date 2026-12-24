@@ -11,10 +11,15 @@ export const F = {
 } as const;
 
 export const KNET = { fein: true };
+/** 0 volle Rundung, 1 sparsamer, 2 grob. Gilt für alle Formen, die gerade entstehen. */
+let sparen = 0;
+/** Baut Dinge, die klein oder weit weg sind, aus weniger Dreiecken. Auf der Stufe niedrig noch einmal weniger. */
+export function sparsam<T>(bauen: () => T): T { const alt = sparen; sparen = KNET.fein ? 1 : 2; try { return bauen(); } finally { sparen = alt; } }
+const weniger = (n: number, mindestens: number) => (sparen ? Math.max(mindestens, Math.round(n * (sparen === 1 ? 0.8 : 0.55))) : n);
 
 /** Zu jedem aufwendigen Material gehört ein schlichtes für schwache Geräte. Getauscht wird im ganzen Baum. */
 export function mitSparfassung<T extends THREE.MeshStandardMaterial>(m: T): T {
-  const l = new THREE.MeshLambertMaterial({ color: m.color, vertexColors: m.vertexColors, transparent: m.transparent, opacity: m.opacity, side: m.side });
+  const l = new THREE.MeshLambertMaterial({ color: m.color, map: m.map, alphaTest: m.alphaTest, depthWrite: m.depthWrite, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits, vertexColors: m.vertexColors, transparent: m.transparent, opacity: m.opacity, side: m.side });
   l.emissive.copy(m.emissive); l.emissiveIntensity = m.emissiveIntensity;
   // Der warme Saum bleibt, er macht das Gegenlicht aus.
   l.onBeforeCompile = (s) => {
@@ -79,21 +84,22 @@ type V3 = [number, number, number];
 export interface Lage { p?: V3; r?: V3; s?: V3 | number }
 
 export const kasten = (w: number, h: number, d: number, r = 0.12) =>
-  new RoundedBoxGeometry(w, h, d, KNET.fein && Math.max(w, h, d) > 0.3 ? 2 : 1, Math.min(r, w / 2.05, h / 2.05, d / 2.05));
-export const kugel = (r: number, fein = 14) => new THREE.SphereGeometry(r, fein, Math.max(6, Math.round(fein * 0.7)));
-export const wurst = (r: number, l: number, fein = 10) => new THREE.CapsuleGeometry(r, l, 4, fein);
-export const ring = (R: number, r: number, bogen = Math.PI * 2, fein = 24) => new THREE.TorusGeometry(R, r, 8, fein, bogen);
+  sparen === 2 && Math.min(w, h, d) < 0.16 ? new THREE.BoxGeometry(w, h, d) : new RoundedBoxGeometry(w, h, d, KNET.fein && !sparen && Math.max(w, h, d) > 0.3 ? 2 : 1, Math.min(r, w / 2.05, h / 2.05, d / 2.05));
+export const kugel = (r: number, fein = 14) => new THREE.SphereGeometry(r, weniger(fein, 6), sparen ? weniger(Math.round(fein * 0.7), 4) : Math.max(6, Math.round(fein * 0.7)));
+export const wurst = (r: number, l: number, fein = 10) => new THREE.CapsuleGeometry(r, l, sparen ? 2 : 4, weniger(fein, 5));
+export const ring = (R: number, r: number, bogen = Math.PI * 2, fein = 24) => new THREE.TorusGeometry(R, r, weniger(8, 5), weniger(fein, 9), bogen);
 /** Zylinder mit weichen Kanten. */
 export function zyl(ro: number, ru: number, h: number, kante = 0.05, fein = 18) {
+  const stufen = sparen ? 1 : 3;
   const k = Math.min(kante, h / 2.1, Math.max(ro, ru) / 1.5);
   const p: THREE.Vector2[] = [new THREE.Vector2(0, -h / 2)];
-  for (let i = 0; i <= 3; i++) { const w = (i / 3) * Math.PI / 2; p.push(new THREE.Vector2(Math.max(0.001, ru - k + Math.sin(w) * k), -h / 2 + k - Math.cos(w) * k)); }
-  for (let i = 0; i <= 3; i++) { const w = (i / 3) * Math.PI / 2; p.push(new THREE.Vector2(Math.max(0.001, ro - k + Math.cos(w) * k), h / 2 - k + Math.sin(w) * k)); }
+  for (let i = 0; i <= stufen; i++) { const w = (i / stufen) * Math.PI / 2; p.push(new THREE.Vector2(Math.max(0.001, ru - k + Math.sin(w) * k), -h / 2 + k - Math.cos(w) * k)); }
+  for (let i = 0; i <= stufen; i++) { const w = (i / stufen) * Math.PI / 2; p.push(new THREE.Vector2(Math.max(0.001, ro - k + Math.cos(w) * k), h / 2 - k + Math.sin(w) * k)); }
   p.push(new THREE.Vector2(0, h / 2));
-  return new THREE.LatheGeometry(p, fein);
+  return new THREE.LatheGeometry(p, weniger(fein, 7));
 }
 export const rohr = (punkte: V3[], r: number, teile = 24, fein = 8, zu = false) =>
-  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(punkte.map((p) => new THREE.Vector3(...p)), zu), teile, r, fein, zu);
+  new THREE.TubeGeometry(new THREE.CatmullRomCurve3(punkte.map((p) => new THREE.Vector3(...p)), zu), weniger(teile, 3), r, weniger(fein, 3), zu);
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _c = new THREE.Color();
 
@@ -123,6 +129,8 @@ export class Bauer {
     geo.dispose();
     return this;
   }
+
+  get leer() { return !this.teile.length; }
 
   geometrie(): THREE.BufferGeometry {
     const g = mergeGeometries(this.teile, false)!;

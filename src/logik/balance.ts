@@ -86,6 +86,8 @@ export const SPIEL = {
   reichweite: 3.6,
   zielkegelMaus: 0.32,
   zielkegelTouch: 0.65,
+  /** Beim Halten greift das Werkzeug so weit um die Bildmitte, gemessen an seinem Umkreis. */
+  griffweite: 0.85,
   augenhoehe: 1.65,
   laufTempo: 4.2,
   hoehenTempo: 2.6,

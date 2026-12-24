@@ -55,6 +55,7 @@ class Schwarm {
   }
 }
 
+const WEISS = new THREE.Color();
 const zz = (s: number) => (Math.random() - 0.5) * s;
 
 export class Partikel {
@@ -93,6 +94,10 @@ export class Partikel {
   glitzern(x: number, y: number, z: number, farbe: number, n: number, tempo = 1.6) {
     for (let i = 0; i < n; i++) this.funken.neu(x, y, z, zz(tempo * 2), Math.random() * tempo, zz(tempo * 2), 0.014 + Math.random() * 0.02, 0.4 + Math.random() * 0.6, farbe);
   }
+  /** Nasse oder eisige Tropfen, die vom Rumpf wegspritzen und fallen. */
+  spritzer(x: number, y: number, z: number, nx: number, nz: number, farbe: number, n: number, tempo: number, groesse = 0.018) {
+    for (let i = 0; i < n; i++) this.splitter.neu(x, y, z, nx * tempo * (0.4 + Math.random()) + zz(tempo * 1.6), Math.random() * tempo + 0.3, nz * tempo * (0.4 + Math.random()) + zz(tempo * 1.6), groesse * (0.5 + Math.random()), 0.5 + Math.random() * 0.6, WEISS.setHex(farbe));
+  }
   druckwelle(p: THREE.Vector3, n: THREE.Vector3) {
     const w = this.wellen.reduce((a, b) => (a.t > b.t ? a : b));
     w.t = 0; w.m.position.copy(p).addScaledVector(n, 0.12);
@@ -105,7 +110,7 @@ export class Partikel {
       if (!w.m.visible) continue;
       w.t += dt;
       const t = w.t / 0.5;
-      w.m.scale.setScalar(0.2 + t * 1.6);
+      w.m.scale.setScalar(0.2 + (1 - (1 - t) ** 2) * 2.1);
       (w.m.material as THREE.MeshBasicMaterial).opacity = 0.8 * (1 - t);
       if (t >= 1) w.m.visible = false;
     }

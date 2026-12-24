@@ -88,6 +88,11 @@ Die Logik schreibt Ereignisse in eine Liste (`ab`, `treffer`, `fund`, `kauf`, `f
 - Unter dem Bewuchs liegt eine Bemalung, die beim Kratzen auftaucht: Wellenfries, Wal, Fischschwarm, Kompassrose, Tiefgangsmarken und das Baujahr. Sie wird beim Start auf eine Leinwand gemalt (`bemalung.ts`).
 - Eine `InstancedMesh` je Rumpfabschnitt und Art (zusammen 12.000 Pocken). Abgewandte und unsichtbare Abschnitte werden nicht gezeichnet, ferne bekommen ein gröberes Modell.
 - Der Lack liegt unter einer Maske, die jede entfernte Pocke an ihrer Stelle freilegt.
+- Die Werkzeugspitze folgt der anvisierten Pocke, der Arm hängt an der Schulter. Jedes Werkzeug hat eine eigene Bewegung: Löffel hebelt, Spachtel stößt, Breitschaber zieht quer, Bürste kreist, Hammer holt aus und schlägt zu, die Sprühgeräte zielen aus kurzem Abstand.
+- Pocken zeigen, was mit ihnen passiert: Sie werden nass, bereift oder glühen. Der Hammer lässt die Nachbarn schaukeln. Vor dem Kratzen leuchtet auf, was das Werkzeug gleich mitnimmt.
+- Eine gefasste Pocke bleibt gefasst, bis etwas deutlich näher liegt. Breite Werkzeuge greifen beim Halten weiter (`griffweite`). Preise und Tempo sind davon unberührt.
+- Bilder am Dock (Kachelfries, Tor, Bodenmarkierungen) werden wie Bertas Bemalung beim Start gemalt (`malerei.ts`). Pflanzen, Netze, Markt, Lichterketten, Ballon und Segler stehen in `hafenleben.ts`.
+- Kleines und Fernes entsteht mit `sparsam()` aus weniger Dreiecken, auf „niedrig“ noch einmal weniger.
 - Drei Grafikstufen. Die Stufe wird nach Gerät gewählt und bei anhaltend unter 34 FPS gesenkt. „Niedrig“ tauscht alle Materialien gegen schlichte, behält aber Schatten und Gegenlicht.
 - Die Bilder in der Blaupause sind kleine Aufnahmen der echten 3D-Modelle.
 - Beim ersten Tippen auf Android geht das Spiel ins Vollbild und sperrt das Querformat, wenn der Browser das erlaubt. iPhone Safari erlaubt beides nicht, dort kommt der Hinweis zum Drehen.
@@ -103,12 +108,12 @@ Gemessen mit `npm run fps`, alle 12.000 Pocken am Rumpf. **Der Messrechner hatte
 
 | Gerät | Stufe | Bildpunkte | FPS Start | FPS am Rumpf | Rechenzeit JS je Bild | Dreiecke | Zeichenaufrufe |
 |---|---|---|---|---|---|---|---|
-| PC | niedrig | 1280x720 | 2,8 | 3,3 | 1,0 ms | 413.752 | 64 |
-| PC | mittel | 1280x720 | 1,4 | 1,4 | 1,4 ms | 977.961 | 69 |
-| PC | hoch | 1280x720 | 1,1 | 1,3 | 1,7 ms | 1.065.527 | 69 |
-| Handy-Emulation | niedrig | 750x342 | 6,7 | 6,4 | 1,1 ms | 390.464 | 58 |
-| Handy-Emulation | mittel | 1125x513 | 1,8 | 1,9 | 1,7 ms | 885.550 | 59 |
-| Handy-Emulation | hoch | 1500x684 | 1,4 | 1,4 | 1,4 ms | 978.808 | 60 |
+| PC | niedrig | 1280x720 | 2,7 | 2,7 | 1,2 ms | 548.540 | 81 |
+| PC | mittel | 1280x720 | 1,2 | 0,9 | 2,0 ms | 1.275.719 | 88 |
+| PC | hoch | 1280x720 | 1,2 | 1,3 | 2,2 ms | 1.362.325 | 86 |
+| Handy-Emulation | niedrig | 750x342 | 6,6 | 7,9 | 0,9 ms | 525.252 | 75 |
+| Handy-Emulation | mittel | 1125x513 | 2,0 | 2,5 | 1,0 ms | 1.184.386 | 80 |
+| Handy-Emulation | hoch | 1500x684 | 1,4 | 1,7 | 1,3 ms | 1.276.604 | 78 |
 
 Auf einem echten Handy bitte einmal nachmessen: `?test` öffnen und in der Konsole `__schiff.messung.fps` lesen.
 
@@ -119,3 +124,4 @@ Die Bilder in `/screenshots` zeigen die Grafikstufe „hoch“.
 1. *Erste Runde:* Knetlook und Größenwirkung stimmten. Pocken waren fünfeckig, Gerüststangen standen im Bild, man lief durch Maschinen, das Menü war auf großen Schirmen zu klein. Alles behoben.
 2. *Zweite Runde:* Preise liefen auf dem Handy aus den Karten, der Kaufknopf war angeschnitten, Zielnamen waren abgekürzt, das Heck hatte eine harte Kante (falsche Normalen), der Leuchtturmstrahl endete in einer Scheibe. Alles behoben.
 3. *Dritte Runde, nach Rückmeldung:* Pocken und Rumpf waren zu eintönig für zwei Stunden. Daraus wurden Pockenarten, Farbzonen, Bewuchs, Bemalung, Planken und ein belebter Aufbau. Danach Planken beruhigt, Tang ausgedünnt und den Pocken auf „niedrig“ ihre Öffnung zurückgegeben.
+4. *Vierte Runde, nach Rückmeldung:* Dock und Hafen waren neben Berta zu blass, die Werkzeuge verschwanden hinter der Faust und trafen die Pocke nicht. Neu sind Hände, alle acht Werkzeuge samt Bewegung, Mauern, Boden, Tor, Bepflanzung, Markt, Häuser und Himmel. Danach den Hammer in Ruhe zur Seite genommen, Sträucher mit richtigen Blättern gebaut, das Schild am Tor hinter dem Pfosten hervorgeholt und die Dreiecke auf „niedrig“ von 1.000.000 auf 550.000 gesenkt.

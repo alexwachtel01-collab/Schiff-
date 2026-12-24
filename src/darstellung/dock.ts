@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { zufall } from '../logik/zufall';
-import { Bauer, F, GLSL_RAUSCH, kasten, knetStandard, kugel, lampenMaterial, ring, rohr, wurst, zyl, jetzt, mitSparfassung } from './knet';
+import { bodenbild, kachelfries, torbild } from './malerei';
+import { Hafenleben } from './hafenleben';
+import { Bauer, F, GLSL_RAUSCH, kasten, knetStandard, kugel, lampenMaterial, ring, rohr, wurst, zyl, jetzt, mitSparfassung, KNET, sparsam } from './knet';
 
 export const DOCK = { x0: -24, x1: 23, z: 14, kai: 5.6, meer: 4.9, lauf: { x0: -22.6, x1: 21.4, z: 12.7 } };
 
@@ -42,10 +44,11 @@ export class Dock {
   private radio: THREE.Object3D;
   private laternen: THREE.PointLight[] = [];
   private uhr = 0;
+  private leben = sparsam(() => new Hafenleben());
 
   constructor(pockenGeo: THREE.BufferGeometry) {
     const g = this.gruppe;
-    g.add(this.boden(), this.waende(), this.stadt(), this.leuchtturm());
+    g.add(this.boden(), this.waende(), sparsam(() => this.stadt()), this.leuchtturm(), this.leben.gruppe, this.gemaltes());
     const w = wasserMaterial();
     this.wasserZeit = w.zeit;
     this.meer = new THREE.Mesh(new THREE.PlaneGeometry(340, 420, 90, 90).rotateX(-Math.PI / 2), w.m);
@@ -60,12 +63,14 @@ export class Dock {
     // Docktor
     const t = new Bauer(0.02);
     t.dazu(kasten(1.0, 5.9, 28.4, 0.3), F.petrol, { p: [0, 2.7, 0] });
-    for (let i = -6; i <= 6; i++) t.dazu(kasten(0.5, 5.3, 0.45, 0.16), F.tuerkis, { p: [-0.6, 2.6, i * 2.15] });
-    for (const y of [1.1, 3.1, 5.0]) t.dazu(kasten(0.55, 0.4, 28, 0.15), F.tuerkis, { p: [-0.6, y, 0] });
+    for (const i of [-6.4, -3.2, 3.2, 6.4]) { t.dazu(kasten(0.4, 5.5, 0.4, 0.14), F.tuerkis, { p: [-0.62, 2.7, i * 2.15] }); for (let k = 0; k < 7; k++) t.dazu(kugel(0.075, 7), 0xf0c868, { p: [-0.83, 0.5 + k * 0.76, i * 2.15] }); }
+    for (const y of [0.2, 5.3]) t.dazu(kasten(0.45, 0.34, 28, 0.13), F.tuerkis, { p: [-0.62, y, 0] });
     t.dazu(kasten(1.5, 0.3, 28.4, 0.12), F.holz, { p: [0, 5.75, 0] });
     for (let i = -6; i <= 6; i++) t.dazu(wurst(0.06, 0.8), F.gelb, { p: [0.5, 6.3, i * 2.15] });
     t.dazu(wurst(0.06, 25.8), F.gelb, { p: [0.5, 6.8, 0], r: [Math.PI / 2, 0, 0] });
     this.tor = t.netz();
+    const bild = this.fernbild(torbild(), 0.45), tafel = new THREE.Mesh(new THREE.PlaneGeometry(27.6, 5.1).rotateY(-Math.PI / 2), bild);
+    tafel.position.set(-0.56, 2.74, 0); tafel.receiveShadow = true; this.tor.add(tafel);
     this.tor.position.x = DOCK.x1 + 0.4;
     g.add(this.tor);
 
@@ -115,7 +120,7 @@ export class Dock {
       q.setFromEuler(new THREE.Euler(r() * 6, r() * 6, r() * 6));
       m4.compose(new THREE.Vector3(x, 0.03 + r() * 0.05, z), q, new THREE.Vector3(s, s * 1.2, s));
       this.haufen.setMatrixAt(i, m4);
-      this.haufen.setColorAt(i, c.setHex([0xf3e6cd, 0xe9d3ae, 0xdcc6a4, 0xe8c4ae][i % 4]));
+      this.haufen.setColorAt(i, c.setHex([0xf3e6cd, 0xf0b468, 0xe88a70, 0x92d0b4, 0xab72ad, 0xf0a9b4, 0xf5d3a4][i % 7]));
     }
     this.haufen.receiveShadow = true;
     this.haufen.count = 0;
@@ -133,15 +138,45 @@ export class Dock {
     }
   }
 
+  private fernbild(map: THREE.Texture, rauh: number, klar = false) {
+    const m = new THREE.MeshStandardMaterial({ map, roughness: rauh, transparent: klar, depthWrite: !klar, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    m.envMapIntensity = 0.8;
+    return jetzt(mitSparfassung(m));
+  }
+
+  /** Bemalter Boden, Kachelfriese an den Mauern und Pfützen, in denen sich der Himmel spiegelt. */
+  private gemaltes() {
+    const g = new THREE.Group();
+    const b = new THREE.Mesh(new THREE.PlaneGeometry(47, 28).rotateX(-Math.PI / 2), this.fernbild(bodenbild(KNET.fein), 0.9, true));
+    b.position.set(-0.5, 0.034, 0); b.receiveShadow = true; b.renderOrder = 1; g.add(b);
+    const fries = kachelfries(), glasur = this.fernbild(fries, 0.22);
+    const band = (lang: number, x: number, y: number, z: number, dreh: number) => {
+      const p = new THREE.PlaneGeometry(lang, 1.0), uv = p.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (lang / 6.15));
+      const m = new THREE.Mesh(p, glasur); m.position.set(x, y, z); m.rotation.y = dreh; m.receiveShadow = true; g.add(m);
+    };
+    for (const s of [1, -1]) band(48, -0.5, 4.75, s * 16.13, s > 0 ? Math.PI : 0);
+    band(29, DOCK.x0 - 2.13, 4.75, 0, Math.PI / 2);
+    const nass = new THREE.MeshStandardMaterial({ color: 0x8fc3cf, roughness: 0.08, transparent: true, opacity: 0.6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+    nass.envMapIntensity = 2.2;
+    const r = zufall(15), pm = jetzt(mitSparfassung(nass));
+    for (const [x, z, s] of [[-17, 8.6, 1.5], [-8.5, -9.4, 1.8], [2.5, 9.2, 1.3], [12.5, -8.4, 1.6], [15.5, 7.8, 1.2], [-1, -11.4, 1.1]]) {
+      const f = new THREE.Shape();
+      const n = 11, pk: THREE.Vector2[] = []; for (let i = 0; i < n; i++) { const w = (i / n) * 6.283, q = s * (0.7 + r() * 0.45); pk.push(new THREE.Vector2(Math.cos(w) * q * 1.4, Math.sin(w) * q * 0.75)); }
+      f.setFromPoints(new THREE.CatmullRomCurve3(pk.map((p) => new THREE.Vector3(p.x, p.y, 0)), true).getPoints(44).map((p) => new THREE.Vector2(p.x, p.y)));
+      const m = new THREE.Mesh(new THREE.ShapeGeometry(f).rotateX(-Math.PI / 2), pm); m.position.set(x, 0.042, z); m.renderOrder = 2; g.add(m);
+    }
+    return g;
+  }
+
   private boden() {
     const b = new Bauer(0.02), r = zufall(3);
-    const toene = [F.stein, F.stein2, F.stein3, 0xb09b83, 0xbda98f];
+    const toene = [0xcdb596, 0xbba48a, 0xd9c4a4, 0xc4a58c, 0xb3ab96, 0xd2b08e];
     for (let x = DOCK.x0 + 1.9; x < DOCK.x1; x += 3.9) for (let z = -13; z <= 13.1; z += 3.7) {
-      b.dazu(kasten(3.84, 0.5, 3.64, 0.16), toene[Math.floor(r() * 5)], { p: [x, -0.25 + (r() - 0.5) * 0.025, z], r: [0, (r() - 0.5) * 0.015, 0] });
+      b.dazu(kasten(3.84, 0.5, 3.64, 0.16), toene[Math.floor(r() * 6)], { p: [x, -0.25 + (r() - 0.5) * 0.025, z], r: [0, (r() - 0.5) * 0.015, 0] });
     }
     // Kielblöcke und Stützen
     for (let x = -12.5; x <= 12.6; x += 2.5) {
-      b.dazu(kasten(1.05, 0.5, 2.4, 0.13), F.dunkelholz, { p: [x, 0.25, 0], r: [0, (r() - 0.5) * 0.1, 0] });
+      b.dazu(kasten(1.05, 0.5, 2.4, 0.13), F.petrol, { p: [x, 0.25, 0], r: [0, (r() - 0.5) * 0.1, 0] });
       b.dazu(kasten(0.95, 0.42, 1.7, 0.13), F.holz, { p: [x, 0.68, 0], r: [0, (r() - 0.5) * 0.1, 0] });
     }
     // Schienen fürs Portal
@@ -162,16 +197,16 @@ export class Dock {
 
   private waende() {
     const b = new Bauer(0.03), r = zufall(9);
-    const toene = [0xb39e86, 0xa7917a, 0xbfab91, 0x9f8b76];
-    const reihe = (y: number, h: number, abstand: number, tief: number) => {
+    const warm = [0xd2b08c, 0xc39a78, 0xdcc3a0, 0xcaa58a, 0xb99c80, 0xd8ab86], nass = [0x7d9384, 0x6b8a84, 0x93a08a, 0x86907c, 0x779a90, 0xa39f86];
+    const reihe = (y: number, h: number, abstand: number, tief: number, toene = warm) => {
       for (const s of [1, -1]) for (let x = DOCK.x0 - 1; x < DOCK.x1 + 1; x += 3.4) {
         b.dazu(kasten(3.36, h, tief, 0.24), toene[Math.floor(r() * 4)], { p: [x + 1.7, y, s * (abstand + tief / 2)], r: [0, (r() - 0.5) * 0.012, 0] });
       }
       for (let z = -14; z < 14; z += 3.5) b.dazu(kasten(tief, h, 3.46, 0.24), toene[Math.floor(r() * 4)], { p: [DOCK.x0 - (abstand - 14) - tief / 2, y, z + 1.75] });
     };
-    reihe(0.93, 1.86, 14, 3); reihe(2.8, 1.86, 15.1, 3); reihe(4.66, 1.86, 16.2, 3);
+    reihe(0.93, 1.86, 14, 3, nass); reihe(2.8, 1.86, 15.1, 3); reihe(4.66, 1.86, 16.2, 3);
     // Algenstreifen als Knetwurst auf halber Höhe
-    for (const s of [1, -1]) b.dazu(wurst(0.09, 45), 0x7f8a5a, { p: [-0.5, 3.76, s * 15.14], r: [0, 0, Math.PI / 2] });
+    for (const s of [1, -1]) b.dazu(wurst(0.09, 45), 0xe8b04a, { p: [-0.5, 1.9, s * 14.02], r: [0, 0, Math.PI / 2] });
     // Treppe an der Heckwand
     for (let i = 0; i < 12; i++) b.dazu(kasten(1.0, 0.5, 2.0, 0.1), F.stein3, { p: [DOCK.x0 + 0.9 - i * 0.4 + 0.6, 0.22 + i * 0.47, -8 ], });
     // Kai
@@ -200,8 +235,8 @@ export class Dock {
 
   private stadt() {
     const b = new Bauer(0.04), l = new Bauer(0), r = zufall(21);
-    const waende = [F.rosa, F.creme, F.sand, 0x9dbab0, 0xd98d6a, 0xc7d0c4, F.gelb, 0xb9c6d2];
-    const daecher = [F.dunkelrot, 0x8c4a35, F.navy, F.petrol];
+    const waende = [0xf2a598, 0xfbeeda, 0xf7d08a, 0x9fd0c0, 0xee9a72, 0xd3dfc4, 0xf5c04a, 0xa9c8dc];
+    const daecher = [0xc4452f, 0xd9703f, F.navy, F.petrol], laeden = [F.petrol, F.rot, F.tanne, F.blau];
     const haus = (x: number, z: number, w: number, h: number, dreh: number, i: number) => {
       const dir = dreh, cx = Math.cos(dir), sx = Math.sin(dir);
       const o = (a: number, y: number, c: number): [number, number, number] => [x + a * cx + c * sx, 5.6 + y, z - a * sx + c * cx];
@@ -209,8 +244,16 @@ export class Dock {
       b.dazu(zyl(0.12, w * 0.82, w * 0.62, 0.12, 4), daecher[i % 4], { p: o(0, h + w * 0.28, 0), r: [0, dir + Math.PI / 4, 0] });
       b.dazu(kasten(0.6, 1.5, 0.6, 0.12), F.dunkelrot, { p: o(w * 0.25, h + w * 0.38, 0.4), r: [0, dir, 0] });
       b.dazu(kasten(1, 1.8, 0.2, 0.09), F.dunkelholz, { p: o(-w * 0.2, 0.9, w * 0.45), r: [0, dir, 0] });
+      // Dachkante, Sockel und Ladenmarkise
+      b.dazu(kasten(w * 1.12, 0.28, w * 1.0, 0.12), F.creme, { p: o(0, h + 0.02, 0), r: [0, dir, 0] });
+      b.dazu(kasten(w * 1.03, 0.55, w * 0.93, 0.12), 0xb98f74, { p: o(0, 0.2, 0), r: [0, dir, 0] });
+      b.dazu(ring(0.55, 0.09, Math.PI, 14), F.creme, { p: o(-w * 0.2, 1.75, w * 0.46), r: [0, dir, 0] });
+      if (i % 2) for (let k = 0; k < 6; k++) b.dazu(kasten(0.4, 0.09, 1.2, 0.03), k % 2 ? F.weiss : laeden[i % 4], { p: o(w * 0.02 + k * 0.4, 2.55, w * 0.45 + 0.5), r: [0.42, dir, 0, ] });
+      else { b.dazu(wurst(0.04, 0.6, 6), F.navy, { p: o(w * 0.36, 2.9, w * 0.45 + 0.35), r: [Math.PI / 2, dir, 0] }); b.dazu(zyl(0.42, 0.42, 0.1, 0.03, 16), F.gelb, { p: o(w * 0.36, 2.4, w * 0.45 + 0.55), r: [0, dir, Math.PI / 2] }); }
       for (let e = 0; e < Math.floor(h / 2.4); e++) for (const a of [-0.26, 0.22]) {
         if (e === 0 && a < 0) continue;
+        for (const q of [-0.92, 0.92]) b.dazu(kasten(0.5, 1.4, 0.12, 0.05), laeden[i % 4], { p: o(w * a + q, 1.5 + e * 2.3, w * 0.45 + 0.03), r: [0, dir, 0] });
+        if (e) { b.dazu(kasten(1.4, 0.26, 0.4, 0.08), F.holz, { p: o(w * a, 0.72 + e * 2.3, w * 0.45 + 0.2), r: [0, dir, 0] }); for (let k = 0; k < 5; k++) { b.dazu(kugel(0.19, 6), k % 2 ? 0x5f9a4a : 0x7fae4c, { p: o(w * a - 0.5 + k * 0.25, 0.93 + e * 2.3, w * 0.45 + 0.22) }); b.dazu(new THREE.SphereGeometry(0.12, 5, 4), [0xf2768a, 0xf7c84a, 0xfff3dc, 0xe9566a][(k + i) % 4], { p: o(w * a - 0.45 + k * 0.24, 1.08 + e * 2.3, w * 0.45 + 0.32) }); } }
         b.dazu(kasten(1.25, 1.35, 0.16, 0.07), F.weiss, { p: o(w * a, 1.5 + e * 2.3, w * 0.45), r: [0, dir, 0] });
         if (r() < 0.75) l.dazu(kasten(0.95, 1.05, 0.2, 0.06), 0xffcf80, { p: o(w * a, 1.5 + e * 2.3, w * 0.45 + 0.02), r: [0, dir, 0] });
       }
@@ -235,9 +278,9 @@ export class Dock {
     for (let k = 0; k < 16; k++) {
       const x = -60 + r() * 74, z = (r() < 0.5 ? -1 : 1) * (24 + r() * 4);
       b.dazu(zyl(0.18, 0.26, 2.2), F.dunkelholz, { p: [x, 6.6, z] });
-      b.dazu(kugel(1.3 + r() * 0.5, 10), k % 2 ? F.gruen : F.tanne, { p: [x, 8.4, z], s: [1, 1.1, 1] });
+      b.dazu(kugel(1.3 + r() * 0.5, 10), [0x7fae4c, 0x4d8a5a, 0xf4a6b4, 0xb2cf7c][k % 4], { p: [x, 8.4, z], s: [1, 1.1, 1] });
     }
-    for (let k = 0; k < 9; k++) b.dazu(kugel(1, 18), k % 2 ? 0x8c9c6b : 0x7f9576, { p: [-120 + k * 26, 2, (k % 2 ? -1 : 1) * (95 + r() * 25)], s: [28 + r() * 12, 13 + r() * 9, 20] });
+    for (let k = 0; k < 9; k++) b.dazu(kugel(1, 18), [0x9db86a, 0x7fa878, 0xb7c47a][k % 3], { p: [-120 + k * 26, 2, (k % 2 ? -1 : 1) * (95 + r() * 25)], s: [28 + r() * 12, 13 + r() * 9, 20] });
     for (let k = 0; k < 4; k++) b.dazu(kugel(1, 18), 0x86987e, { p: [150, 3, -120 + k * 34], s: [18, 8 + r() * 6, 20] });
     const g = new THREE.Group();
     const m = b.netz(knetStandard(), false), n = l.netz(lampenMaterial, false);
@@ -283,6 +326,7 @@ export class Dock {
   schritt(dt: number, nacht: number, fortschritt: number, takt: number) {
     this.uhr += dt;
     this.wasserZeit.value = this.uhr;
+    this.leben.schritt(dt);
     this.lichtkegel.rotation.y = this.uhr * 0.5;
     (this.lichtkegel.material as THREE.MeshBasicMaterial).opacity = 0.02 + nacht * 0.17;
     this.boote.forEach((b, i) => { b.position.y = DOCK.meer + 0.25 + Math.sin(this.uhr * 0.9 + i * 2) * 0.14; b.rotation.z = Math.sin(this.uhr * 0.7 + i) * 0.05; });

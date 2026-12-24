@@ -58,6 +58,7 @@ export class Spieler {
   /** Nächste Pocke zur Blickachse. Merkt sich auch, ob dort nur zu hohe hängen. */
   private zielSuchen(kegel: number) {
     const f = this.spiel.feld, weg = this.spiel.z.entfernt, a = this.auge, b = this.blick, bis = this.spiel.erreichbarBis, R = SPIEL.reichweite, k2 = kegel * kegel;
+    const vorher = this.ziel;
     let best = -1, bw = k2, hoch = false;
     for (let i = 0; i < f.anzahl; i++) {
       if (weg[i]) continue;
@@ -68,9 +69,10 @@ export class Spieler {
       if (t < 0.15 || t > R) continue;
       if (dx * f.nx[i] + dy * f.ny[i] + dz * f.nz[i] > 0) continue;
       const q = dx * dx + dy * dy + dz * dz - t * t + t * 0.004;
-      if (q >= bw) continue;
+      // Einmal gefasst bleibt gefasst, solange nichts deutlich näher liegt
+      if ((i === vorher ? q * 0.45 : q) >= bw) continue;
       if (i >= bis) { if (q < 0.08) hoch = true; continue; }
-      bw = q; best = i;
+      bw = i === vorher ? q * 0.45 : q; best = i;
     }
     this.ziel = best; this.zuHoch = best < 0 && hoch;
   }

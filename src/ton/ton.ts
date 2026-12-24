@@ -85,19 +85,24 @@ export class Ton {
     if (!this.bereit) return;
     const z = 0.9 + Math.random() * 0.2;
     if (w === 0) { this.zisch(3400 * z, 7, 0.13, 0.13, 'bandpass', 2500); this.ton(1900 * z, 1700, 0.05, 0.025, 'triangle'); }
-    if (w === 1) this.zisch(2300 * z, 4, 0.17, 0.2, 'bandpass', 1300);
-    if (w === 2) { this.zisch(1500 * z, 2.2, 0.26, 0.27, 'bandpass', 700); this.zisch(4200, 2, 0.2, 0.05, 'highpass'); }
-    if (w === 3) this.zisch(4300 * z, 1.4, 0.085, 0.17, 'bandpass', 5600);
+    if (w === 1) { this.zisch(2300 * z, 4, 0.17, 0.2, 'bandpass', 1300); this.ton(330 * z, 190, 0.06, 0.12, 'triangle'); this.ton(2750 * z, 2600, 0.12, 0.018); }
+    if (w === 2) { this.zisch(1500 * z, 2.2, 0.26, 0.27, 'bandpass', 700); this.zisch(4200, 2, 0.2, 0.05, 'highpass'); this.ton(210 * z, 95, 0.16, 0.2, 'triangle'); }
+    if (w === 3) { this.zisch(4300 * z, 1.4, 0.085, 0.17, 'bandpass', 5600); this.ton(5200 * z, 5600, 0.03, 0.012, 'triangle'); }
+    if (w === 6) this.zisch(260, 1.2, 0.2, 0.5, 'bandpass', 1500); // Sausen vor dem Einschlag
   }
   hammer() {
     if (!this.bereit) return;
     this.ton(150, 34, 0.55, 0.95); this.ton(620, 300, 0.22, 0.16, 'triangle'); this.ton(934, 610, 0.5, 0.08);
     this.zisch(500, 0.8, 0.4, 0.5, 'lowpass', 80);
+    // Danach rasseln die Pocken ringsum nach
+    const t = this.c!.currentTime;
+    for (let i = 0; i < 7; i++) this.ton(1500 + Math.random() * 1400, 1100, 0.035, 0.05 * (1 - i / 8), 'triangle', undefined, t + 0.09 + i * 0.045 + Math.random() * 0.02);
   }
   stoss(w: number) {
     if (!this.bereit) return;
     if (w === 4) this.zisch(1800, 0.8, 0.12, 0.28, 'bandpass', 700);
     if (w === 5) { this.zisch(5200, 0.7, 0.22, 0.3, 'highpass', 2500); this.ton(1500, 2600, 0.09, 0.04, 'triangle'); this.ton(110, 60, 0.12, 0.3); }
+    if (w === 7) { this.zisch(7200, 2, 0.16, 0.16, 'bandpass', 2600); this.ton(1900, 420, 0.1, 0.07, 'sawtooth'); }
   }
   /** Dauergeräusch von Strahl, Eis, Schallladung und Laser. */
   dauer(w: number, an: boolean) {

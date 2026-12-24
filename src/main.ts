@@ -65,7 +65,9 @@ welt.szene.add(berta.gruppe, dock.gruppe, maschinen.gruppe, partikel.gruppe, hel
 const haende = new Haende(welt.handSzene, welt.handKamera);
 maschinen.schritt(0, spiel.z.wert, spiel.z.tempo, true);
 const spieler = new Spieler(spiel);
-const FEST = [{ x: -17.2, z: 11.6, r: 0.75 }, { x: -15.8, z: 12.1, r: 0.6 }, { x: 20.3, z: 10.6, r: 1 }];
+const FEST = [{ x: -17.2, z: 11.6, r: 0.75 }, { x: -15.8, z: 12.1, r: 0.6 }, { x: 20.3, z: 10.6, r: 1 },
+  // Werkbank, Fischkisten, Hummerkörbe
+  { x: -13.4, z: 12.9, r: 0.6 }, { x: -12.6, z: 12.9, r: 0.6 }, { x: -11.8, z: 12.9, r: 0.6 }, { x: 1.7, z: 13, r: 0.95 }, { x: -3.5, z: -12.9, r: 1 }, { x: 8, z: -12.9, r: 0.7 }, { x: 9.3, z: -13.1, r: 0.7 }];
 const hindernisse = () => { spieler.hindernisse = [...FEST, ...maschinen.hindernisse()]; };
 hindernisse();
 const ton = new Ton();
@@ -159,6 +161,10 @@ finale.onEnde = () => {
 // ---------- Ereignisse ----------
 partikel.onAufprall = (x, y, z) => { void y; const d = Math.hypot(x - spieler.x, z - spieler.z); if (d < 14) ton.aufprall(1 - d / 14); };
 const n3 = new THREE.Vector3(), p3 = new THREE.Vector3();
+const o3 = new THREE.Vector3();
+/** Farbe, die eine Pocke unter dem Werkzeug annimmt: nass, gefroren, schwingend, glühend. */
+const HELL = new THREE.Color(1.5, 1.4, 1.15);
+const TOENUNG = [HELL, HELL, HELL, HELL, new THREE.Color(0.35, 0.75, 0.95), new THREE.Color(1.15, 1.55, 1.75), new THREE.Color(1.1, 0.8, 1.7), new THREE.Color(2.6, 0.75, 0.18)];
 let groll = 0; // Bildwackeln
 
 function ereignisse() {
@@ -174,14 +180,16 @@ function ereignisse() {
       if (hand) ton.plopp(1, w); else { ton.plopp(Math.max(0, 0.42 - d / 40), 1); helfer.geschafft(e.quelle as 'krabbe', f.x[i], f.y[i], f.z[i]); }
     } else if (e.typ === 'treffer') {
       haende.treffer();
+      if (eingabe.art === 'touch' && navigator.userActivation?.hasBeenActive) navigator.vibrate?.([8, 10, 14, 6, 14, 20, 45, 6][e.werkzeug]);
       const i = e.ziel, w = e.werkzeug;
       p3.set(f.x[i], f.y[i], f.z[i]); n3.set(f.nx[i], f.ny[i], f.nz[i]);
       const o = p3.clone().addScaledVector(n3, 0.12);
-      if (w === 4) { partikel.staub(o.x, o.y, o.z, 0xc4e8f2, 7, 0.13, 1.4); ton.stoss(4); }
-      else if (w === 5) { partikel.staub(o.x, o.y, o.z, 0xf0fbff, 11, 0.22, 1.7); partikel.glitzern(o.x, o.y, o.z, 0xdff6ff, 7, 2); ton.stoss(5); groll = Math.max(groll, 0.25); }
-      else if (w === 6) { partikel.druckwelle(p3, n3); partikel.staub(o.x, o.y, o.z, 0xeed9b4, 12, 0.24, 2.4); ton.hammer(); groll = 1; }
-      else if (w === 7) { partikel.glitzern(o.x, o.y, o.z, 0xffb070, 5, 1.8); partikel.staub(o.x, o.y, o.z, 0x6b5a50, 1, 0.09, 0.4); }
-      else { partikel.staub(o.x, o.y, o.z, 0xe9d9bb, 2 + w, 0.07 + w * 0.015, 0.7); }
+      if (w === 4) { partikel.staub(o.x, o.y, o.z, 0xc4e8f2, 6, 0.12, 1.4); partikel.spritzer(o.x, o.y, o.z, n3.x, n3.z, 0xa8e2f2, 14, 2.2); ton.stoss(4); }
+      else if (w === 5) { partikel.staub(o.x, o.y, o.z, 0xf0fbff, 11, 0.22, 1.7); partikel.glitzern(o.x, o.y, o.z, 0xdff6ff, 7, 2); partikel.spritzer(o.x, o.y, o.z, n3.x, n3.z, 0xe4faff, 12, 2, 0.026); ton.stoss(5); groll = Math.max(groll, 0.25); }
+      else if (w === 6) { partikel.druckwelle(p3, n3); pocken.erschuettern(i, 2.6); partikel.glitzern(o.x, o.y, o.z, 0xd9b8ff, 12, 3); partikel.staub(o.x, o.y, o.z, 0xeed9b4, 12, 0.24, 2.4); ton.hammer(); groll = 1; }
+      else if (w === 7) { partikel.glitzern(o.x, o.y, o.z, 0xffb070, 5, 1.8); partikel.staub(o.x, o.y, o.z, 0x6b5a50, 1, 0.09, 0.4); ton.stoss(7); }
+      else if (w === 3) { partikel.glitzern(o.x, o.y, o.z, 0xffc860, 5, 2.2); partikel.staub(o.x, o.y, o.z, 0xe9d9bb, 3, 0.08, 0.9); }
+      else { if (w === 2) groll = Math.max(groll, 0.2); partikel.staub(o.x, o.y, o.z, 0xe9d9bb, 2 + w, 0.07 + w * 0.015, 0.7); }
       partikel.glitzern(o.x, o.y, o.z, 0xffe9b8, 2, 1.1);
     } else if (e.typ === 'fund') {
       hud.fund(e.nummer); ton.fund();
@@ -242,17 +250,19 @@ function bild(jetzt: number) {
   const b = eingabe.lesen();
   let trifft = false;
   if (phase === 'spiel') {
-    const touch = eingabe.art === 'touch', kegel = (touch ? SPIEL.zielkegelTouch : SPIEL.zielkegelMaus) * (TEMPO > 1 ? 1.4 : 1);
+    const touch = eingabe.art === 'touch', kegel = Math.max(touch ? SPIEL.zielkegelTouch : SPIEL.zielkegelMaus, eingabe.kratzen ? WERKZEUGE[spiel.z.hand].umkreis * SPIEL.griffweite : 0) * (TEMPO > 1 ? 1.4 : 1);
     if (!menue.offen) spieler.schritt(dt, eingabe, b.dx, b.dy, touch, kegel);
     trifft = eingabe.kratzen && spieler.ziel >= 0;
     const id = spieler.ziel;
     spiel.schritt(dt * TEMPO, { aktiv: eingabe.kratzen, ziel: id });
     const w = WERKZEUGE[spiel.z.hand], fort = Math.min(1, spiel.handArbeit / w.proTreffer);
-    if (trifft && !spiel.z.entfernt[id]) pocken.wackeln(w.proTreffer > 1 ? spiel.umgebung(id, w.proTreffer, w.umkreis) : [id], 0.35 + fort * 0.9, jetzt / 1000);
+    if (trifft && !spiel.z.entfernt[id]) pocken.wackeln(w.proTreffer > 1 ? spiel.umgebung(id, w.proTreffer, w.umkreis) : [id], 0.35 + fort * 0.9, jetzt / 1000, TOENUNG[spiel.z.hand], [0.12, 0.12, 0.12, 0.15, 0.5, 0.9, 0.5, 0.85][spiel.z.hand] * (0.25 + fort * 0.75));
+    // Vor dem Kratzen leuchtet auf, was das Werkzeug gleich mitnimmt
+    else if (id >= 0 && !spiel.z.entfernt[id]) pocken.wackeln(w.proTreffer > 1 ? spiel.umgebung(id, w.proTreffer, w.umkreis) : [id], 0, 0, HELL, 0.2 + Math.sin(jetzt * 0.005) * 0.1);
     else pocken.wackeln([], 0, 0);
     ton.dauer(spiel.z.hand, eingabe.kratzen && !menue.offen);
-    const ab = id >= 0 ? Math.hypot(spiel.feld.x[id] - spieler.auge.x, spiel.feld.y[id] - spieler.auge.y, spiel.feld.z[id] - spieler.auge.z) : -1;
-    if (haende.schritt(dt, spiel.z.hand, eingabe.kratzen, trifft, trifft || spiel.z.hand !== 6 ? fort : 0, ab, spieler.lauf, b.dx, b.dy) && trifft) {
+    const ort = id >= 0 ? o3.set(spiel.feld.x[id] + spiel.feld.nx[id] * 0.08, spiel.feld.y[id], spiel.feld.z[id] + spiel.feld.nz[id] * 0.08).project(welt.kamera) : null;
+    if (haende.schritt(dt, spiel.z.hand, eingabe.kratzen, trifft, trifft || spiel.z.hand !== 6 ? fort : 0, ort, spieler.lauf, b.dx, b.dy) && trifft) {
       ton.kratz(spiel.z.hand);
       if (id >= 0) partikel.staub(spiel.feld.x[id] + spiel.feld.nx[id] * 0.1, spiel.feld.y[id], spiel.feld.z[id] + spiel.feld.nz[id] * 0.1, 0xdccba8, 1, 0.045, 0.4);
     }
