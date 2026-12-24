@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Pockenfeld } from '../logik/pocken';
 import { zufall } from '../logik/zufall';
-import { Bauer, jetzt, knet, kugel, wurst } from './knet';
+import { Bauer, jetzt, knet, kugel } from './knet';
 
 interface Sorte { netz: THREE.InstancedMesh; ids: number[] }
 interface Fall { netz: THREE.InstancedMesh; k: number; m: THREE.Matrix4; t: number; vx: number; vz: number }
@@ -83,18 +83,17 @@ export class Bewuchs {
   private muscheln() {
     const b = new Bauer(0);
     ([[0, 0, 0.2, 1], [0.13, 0.05, 1.3, 0.8], [-0.12, 0.07, -0.9, 0.85], [0.03, -0.13, 2.4, 0.7]] as const).forEach(([x, y, w, s], i) => {
-      b.dazu(kugel(0.11 * s, 10), i % 2 ? 0xdedede : 0xffffff, { p: [x, y, 0.05], r: [0.5, 0, w], s: [0.62, 1.35, 0.6] });
-      b.dazu(wurst(0.012, 0.16 * s, 5), 0xffffff, { p: [x, y, 0.1], r: [0.5, 0, w] });
+      b.dazu(kugel(0.11 * s, 7), i % 2 ? 0xdedede : 0xffffff, { p: [x, y, 0.05], r: [0.5, 0, w], s: [0.62, 1.35, 0.6] });
     });
     return b.geometrie();
   }
   private seestern() {
     const b = new Bauer(0);
-    b.dazu(kugel(0.085, 10), 0xffffff, { p: [0, 0, 0.07], s: [1, 1, 0.55] });
+    b.dazu(kugel(0.085, 8), 0xffffff, { p: [0, 0, 0.07], s: [1, 1, 0.55] });
     for (let i = 0; i < 5; i++) {
       const w = (i / 5) * Math.PI * 2;
-      b.dazu(wurst(0.05, 0.15, 7), 0xf2f2f2, { p: [-Math.sin(w) * 0.12, Math.cos(w) * 0.12, 0.05], r: [0, 0, w], s: [1, 1, 0.65] });
-      for (let k = 1; k < 4; k++) b.dazu(kugel(0.014, 5), 0xffffff, { p: [-Math.sin(w) * 0.055 * k, Math.cos(w) * 0.055 * k, 0.095 - k * 0.004] });
+      b.dazu(new THREE.CapsuleGeometry(0.05, 0.15, 2, 6), 0xf2f2f2, { p: [-Math.sin(w) * 0.12, Math.cos(w) * 0.12, 0.05], r: [0, 0, w], s: [1, 1, 0.65] });
+      for (let k = 1; k < 3; k++) b.dazu(kugel(0.018, 4), 0xffffff, { p: [-Math.sin(w) * 0.055 * k, Math.cos(w) * 0.055 * k, 0.095 - k * 0.004] });
     }
     return b.geometrie();
   }

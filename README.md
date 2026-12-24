@@ -83,7 +83,10 @@ Die Logik schreibt Ereignisse in eine Liste (`ab`, `treffer`, `fund`, `kauf`, `f
 - Geld wird beim Ablösen gutgeschrieben. Die fallende Muschel ist die Darstellung dazu, so geht beim Schließen nichts verloren.
 
 **Darstellung**
-- Eine `InstancedMesh` je Rumpfabschnitt (84 Stück, zusammen 12.000 Pocken). Abgewandte und unsichtbare Abschnitte werden nicht gezeichnet, ferne bekommen ein gröberes Modell.
+- Vier Pockenarten (Stern, Tulpe, Napf, Rosette) in sechs Farbfamilien, die in Zonen über die Bordwand ziehen: unten Pflaume und Koralle, oben Aprikose und Creme, dazwischen Inseln in Minze und Rosé. Art und Farbe sind reine Optik, alle zählen gleich.
+- Tang, Miesmuscheln und Seesterne gehören je zu einer Pocke, fallen mit ihr ab und zählen nicht mit.
+- Unter dem Bewuchs liegt eine Bemalung, die beim Kratzen auftaucht: Wellenfries, Wal, Fischschwarm, Kompassrose, Tiefgangsmarken und das Baujahr. Sie wird beim Start auf eine Leinwand gemalt (`bemalung.ts`).
+- Eine `InstancedMesh` je Rumpfabschnitt und Art (zusammen 12.000 Pocken). Abgewandte und unsichtbare Abschnitte werden nicht gezeichnet, ferne bekommen ein gröberes Modell.
 - Der Lack liegt unter einer Maske, die jede entfernte Pocke an ihrer Stelle freilegt.
 - Drei Grafikstufen. Die Stufe wird nach Gerät gewählt und bei anhaltend unter 34 FPS gesenkt. „Niedrig“ tauscht alle Materialien gegen schlichte, behält aber Schatten und Gegenlicht.
 - Die Bilder in der Blaupause sind kleine Aufnahmen der echten 3D-Modelle.
@@ -92,3 +95,27 @@ Die Logik schreibt Ereignisse in eine Liste (`ab`, `treffer`, `fund`, `kauf`, `f
 **Tests**
 - Headless-Chromium meldet unter Pointer Lock absolute statt relative Mauswege. Der PC-Durchlauf testet deshalb den Weg ohne Zeigerfang, den das Spiel als Ausweichlösung mitbringt. Den Zeigerfang selbst sollte man einmal von Hand prüfen.
 - Die Handy-Emulation ist Chromium mit iPhone-Maßen und echten Touch-Ereignissen, kein Safari. Auf echten Geräten wurde nicht getestet.
+
+
+## Bildrate
+
+Gemessen mit `npm run fps`, alle 12.000 Pocken am Rumpf. **Der Messrechner hatte keine Grafikkarte**, Chromium hat alles auf der CPU gezeichnet (SwiftShader). Die Zahlen sagen also nur, wie die Stufen zueinander stehen, und nicht, wie flüssig das Spiel auf einem echten Gerät läuft.
+
+| Gerät | Stufe | Bildpunkte | FPS Start | FPS am Rumpf | Rechenzeit JS je Bild | Dreiecke | Zeichenaufrufe |
+|---|---|---|---|---|---|---|---|
+| PC | niedrig | 1280x720 | 2,8 | 3,3 | 1,0 ms | 413.752 | 64 |
+| PC | mittel | 1280x720 | 1,4 | 1,4 | 1,4 ms | 977.961 | 69 |
+| PC | hoch | 1280x720 | 1,1 | 1,3 | 1,7 ms | 1.065.527 | 69 |
+| Handy-Emulation | niedrig | 750x342 | 6,7 | 6,4 | 1,1 ms | 390.464 | 58 |
+| Handy-Emulation | mittel | 1125x513 | 1,8 | 1,9 | 1,7 ms | 885.550 | 59 |
+| Handy-Emulation | hoch | 1500x684 | 1,4 | 1,4 | 1,4 ms | 978.808 | 60 |
+
+Auf einem echten Handy bitte einmal nachmessen: `?test` öffnen und in der Konsole `__schiff.messung.fps` lesen.
+
+## Bilder und ihre Bewertung
+
+Die Bilder in `/screenshots` zeigen die Grafikstufe „hoch“.
+
+1. *Erste Runde:* Knetlook und Größenwirkung stimmten. Pocken waren fünfeckig, Gerüststangen standen im Bild, man lief durch Maschinen, das Menü war auf großen Schirmen zu klein. Alles behoben.
+2. *Zweite Runde:* Preise liefen auf dem Handy aus den Karten, der Kaufknopf war angeschnitten, Zielnamen waren abgekürzt, das Heck hatte eine harte Kante (falsche Normalen), der Leuchtturmstrahl endete in einer Scheibe. Alles behoben.
+3. *Dritte Runde, nach Rückmeldung:* Pocken und Rumpf waren zu eintönig für zwei Stunden. Daraus wurden Pockenarten, Farbzonen, Bewuchs, Bemalung, Planken und ein belebter Aufbau. Danach Planken beruhigt, Tang ausgedünnt und den Pocken auf „niedrig“ ihre Öffnung zurückgegeben.

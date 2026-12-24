@@ -105,7 +105,7 @@ export class Berta {
           gFuge = max(1.-smoothstep(0.,br,fu), (1.-smoothstep(0.,bs,fs))*.6)*mix(.35,1.,nah)*min(1.,.05/br+.25);
           lackf *= (.95+.09*ton)*(1.-gFuge*.3);
           // Unter den Pocken: Algenteppich mit Moos und rosa Kalkkruste
-          float gg = kn(vKp*1.1+7.);
+          float gg = ${KNET.fein ? 'kn(vKp*1.1+7.)' : 'gr'};
           vec3 dreck = mix(vec3(.022,.085,.075), vec3(.10,.17,.045), smoothstep(.3,.75,gr));
           dreck = mix(dreck, vec3(.30,.10,.12), smoothstep(.62,.8,gg)*.7);
           dreck = mix(dreck, vec3(.24,.30,.09), smoothstep(.6,.85,gf)*.55);
@@ -113,7 +113,7 @@ export class Berta {
           diffuseColor.rgb = mix(dreck, lackf*(.96+.08*gr), gSauber) * (1.-kante*.35);
           gRau = gr*.7+gf*.3;`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(.85, .17+.1*gr+gFuge*.6, gSauber);')
-        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        .replace('#include <normal_fragment_maps>', !KNET.fein ? '#include <normal_fragment_maps>' : `#include <normal_fragment_maps>
           { float hh = gRau*mix(.13,.006,gSauber) + gSauber*-.035 - gFuge*gSauber*.006;
             vec3 sx=dFdx(-vViewPosition), sy=dFdy(-vViewPosition), r1=cross(sy,normal), r2=cross(normal,sx);
             float det=dot(sx,r1); vec3 g=sign(det)*(dFdx(hh)*r1+dFdy(hh)*r2);
@@ -236,21 +236,21 @@ export class Berta {
       for (const u of BULLAUGEN) {
         const p = rumpfPunkt(u, 0.775, s), n = rumpfNormale(u, 0.775, s), w = Math.atan2(n.x, n.z), o = (d: number): [number, number, number] => [p.x + n.x * d, p.y + n.y * d, p.z + n.z * d];
         b.dazu(ring(0.3, 0.075, Math.PI * 2, 20), messing, { p: o(0.02), r: [0, w, 0] });
-        for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; b.dazu(kugel(0.032, 6), 0xf6d58a, { p: [p.x + n.x * 0.09 + Math.cos(a) * 0.3 * Math.cos(w), p.y + Math.sin(a) * 0.3, p.z + n.z * 0.09 - Math.cos(a) * 0.3 * Math.sin(w)] }); }
+        for (let i = 0; i < 6; i++) { const a = (i / 6) * 6.283; b.dazu(kugel(0.032, 4), 0xf6d58a, { p: [p.x + n.x * 0.09 + Math.cos(a) * 0.3 * Math.cos(w), p.y + Math.sin(a) * 0.3, p.z + n.z * 0.09 - Math.cos(a) * 0.3 * Math.sin(w)] }); }
       }
       // Zierleisten und Ecksäulen am Deckshaus
       b.dazu(kasten(15.3, 0.1, 0.12, 0.04), messing, { p: [-2.6, 10.78, s * 2.82] });
       b.dazu(kasten(4.8, 0.09, 0.1, 0.04), messing, { p: [1.6, 13.5, s * 2.28] });
-      for (let i = 0; i < 30; i++) b.dazu(kugel(0.17, 8), i % 2 ? F.weiss : F.rot, { p: [-10.1 + i * 0.517, 10.86, s * 3.18], s: [1.3, 0.9, 0.5] });
+      for (let i = 0; i < 30; i++) b.dazu(kugel(0.17, 6), i % 2 ? F.weiss : F.rot, { p: [-10.1 + i * 0.517, 10.86, s * 3.18], s: [1.3, 0.9, 0.5] });
       // Blumenkästen unter jedem zweiten Fenster
       for (const [i, x] of [-6.6, -4.3, 0.7, 2.8].entries()) {
         b.dazu(kasten(1.35, 0.3, 0.36, 0.1), i % 2 ? F.petrol : F.holz, { p: [x, 9.16, s * 3.0] });
         for (let k = 0; k < 6; k++) {
           const xx = x - 0.52 + k * 0.21, h = 9.4 + ((k * 7 + i) % 3) * 0.07;
-          b.dazu(kugel(0.14, 7), k % 2 ? blatt : F.tanne, { p: [xx, h - 0.06, s * 3.02] });
-          b.dazu(kugel(0.085, 7), [F.rosa, F.gelb, F.rot, 0xfff6e6][(k + i) % 4], { p: [xx + 0.04, h + 0.09, s * 3.1] });
+          b.dazu(kugel(0.14, 5), k % 2 ? blatt : F.tanne, { p: [xx, h - 0.06, s * 3.02] });
+          b.dazu(kugel(0.085, 5), [F.rosa, F.gelb, F.rot, 0xfff6e6][(k + i) % 4], { p: [xx + 0.04, h + 0.09, s * 3.1] });
         }
-        for (let k = 0; k < 3; k++) b.dazu(wurst(0.035, 0.22 + k * 0.05, 5), blatt, { p: [x - 0.4 + k * 0.38, 9.0, s * 3.2], r: [0.15 * s, 0, 0.1 * k] });
+        for (let k = 0; k < 3; k++) b.dazu(new THREE.CapsuleGeometry(0.035, 0.22 + k * 0.05, 1, 5), blatt, { p: [x - 0.4 + k * 0.38, 9.0, s * 3.2], r: [0.15 * s, 0, 0.1 * k] });
       }
       // Messingreling auf dem Hausdach
       for (let i = 0; i <= 6; i++) { const x = -10 + i * 1.5; b.dazu(zyl(0.045, 0.045, 0.8, 0.02, 7), messing, { p: [x, 11.6, s * 3.0] }); b.dazu(kugel(0.08, 7), 0xf6d58a, { p: [x, 12.03, s * 3.0] }); }
@@ -311,8 +311,8 @@ export class Berta {
               pts.push([p.x + n.x * 0.05, p.y + n.y * 0.05, p.z + n.z * 0.05]);
             }
           }
-          b.dazu(rohr(pts.map(([x, y, z]) => [x, y - 0.03, z - s * 0.045]), 0.135, pts.length * 3, 7), 0xe0a83c);
-          b.dazu(rohr(pts, 0.1, pts.length * 3, 7), F.navy);
+          b.dazu(rohr(pts.map(([x, y, z]) => [x, y - 0.03, z - s * 0.045]), 0.135, pts.length * 2, 5), 0xe0a83c);
+          b.dazu(rohr(pts, 0.1, pts.length * 2, 6), F.navy);
           for (const e of [pts[0], pts[pts.length - 1]]) b.dazu(kugel(0.095, 8), F.navy, { p: e });
         }
         lauf += 0.76;
